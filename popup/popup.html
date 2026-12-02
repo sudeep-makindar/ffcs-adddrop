@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>FFCS Sniper</title>
+  <link rel="stylesheet" href="../lib/theme.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="pop">
+    <header>
+      <div class="brand"><span class="dot" id="dot"></span>FFCS Sniper <span class="pill" id="statePill">OFF</span></div>
+      <label class="switch" title="Arm the sniper on VTOP (Alt⇧A on the VTOP page)">
+        <input type="checkbox" id="armed"><span class="track"><span class="thumb"></span></span>
+      </label>
+    </header>
+
+    <!-- Countdown / status: the one thing to look at -->
+    <section class="hero" id="hero">
+      <div class="hero-top"><span class="hero-label" id="heroLabel">No start time set</span><span class="hero-when mono" id="heroWhen"></span></div>
+      <div class="hero-clock mono" id="heroClock">––:––</div>
+      <p class="hero-next" id="heroNext"></p>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <section class="perm" id="perm" hidden>
+      <p>Allow FFCS Sniper to run on VTOP.</p>
+      <button class="btn primary small" id="grant">Grant access</button>
+    </section>
+
+    <!-- VTOP tab -->
+    <section class="tabline" id="tabline">
+      <span class="tdot" id="tabDot"></span><span id="tabText">Looking for a VTOP tab…</span>
+      <button class="btn small" id="tabGo">Open FFCS</button>
+    </section>
+
+    <!-- Courses -->
+    <section class="card courses">
+      <div class="courses-head"><span class="label">Your courses</span><span class="muted small mono" id="credits"></span></div>
+      <ol class="clist" id="clist"></ol>
+    </section>
+
+    <section class="card">
+      <div class="row"><span class="label">Mode</span>
+        <div class="seg" id="mode">
+          <button data-mode="assist" title="Highlights and pre-selects; you press Register">Assist</button>
+          <button data-mode="auto" class="accent" title="Registers by itself and moves on">Auto</button>
+        </div>
+      </div>
+      <div class="row"><span class="label">Seat watch <small class="muted">add/drop upgrades</small></span>
+        <label class="switch" title="Keep checking for free seats (Alt⇧W on the VTOP page)">
+          <input type="checkbox" id="watch"><span class="track"><span class="thumb"></span></span>
+        </label>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button class="btn primary" id="openPlanner">Open planner</button>
+      <button class="btn" id="openReady" title="Checklist for registration day">Ready?</button>
+      <button class="btn" id="openReviews" title="Add or read reviews of teachers">Reviews</button>
+      <button class="btn" id="openSettings">Settings</button>
+      <button class="btn" id="openGuide">How to use</button>
+    </div>
+    <p class="foot muted">On VTOP: Alt⇧A arm · Alt⇧W watch · Alt⇧G grab · Alt⇧N next</p>
+  </main>
+  <script src="../lib/core.js"></script>
+  <script src="../data/catalog.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

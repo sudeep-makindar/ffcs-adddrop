@@ -1,0 +1,126 @@
+{
+  "manifest_version": 3,
+  "name": "FFCS Sniper",
+  "short_name": "FFCS Sniper",
+  "version": "1.6.0",
+  "description": "Rank your teachers for VIT FFCS, grab them the moment registration opens, and watch for free seats all through add/drop.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "FFCS Sniper",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "options_ui": {
+    "page": "planner/planner.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "permissions": [
+    "storage",
+    "notifications",
+    "alarms",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://vtopregcc.vit.ac.in/*",
+    "https://vtopreg.vit.ac.in/*",
+    "https://vtopcc.vit.ac.in/*",
+    "https://vtop.vit.ac.in/*",
+    "https://vtop.vitap.ac.in/*",
+    "https://vtop.vitbhopal.ac.in/*",
+    "https://ntfy.sh/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://vtopregcc.vit.ac.in/*",
+        "https://vtopreg.vit.ac.in/*",
+        "https://vtopcc.vit.ac.in/*",
+        "https://vtop.vit.ac.in/*",
+        "https://vtop.vitap.ac.in/*",
+        "https://vtop.vitbhopal.ac.in/*"
+      ],
+      "js": [
+        "data/catalog.js",
+        "data/ratings.js",
+        "data/ratings-vitfac.js",
+        "data/notes.js",
+        "lib/rank.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://vtopregcc.vit.ac.in/*",
+        "https://vtopreg.vit.ac.in/*",
+        "https://vtopcc.vit.ac.in/*",
+        "https://vtop.vit.ac.in/*",
+        "https://vtop.vitap.ac.in/*",
+        "https://vtop.vitbhopal.ac.in/*"
+      ],
+      "js": [
+        "content/page-hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://vtopregcc.vit.ac.in/*",
+        "https://vtopreg.vit.ac.in/*",
+        "https://vtopcc.vit.ac.in/*",
+        "https://vtop.vit.ac.in/*",
+        "https://vtop.vitap.ac.in/*",
+        "https://vtop.vitbhopal.ac.in/*"
+      ],
+      "js": [
+        "lib/core.js",
+        "content/captcha-solver.js",
+        "content/captcha-login.js",
+        "content/vtop.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "content/panel.css"
+      ],
+      "matches": [
+        "https://vtopregcc.vit.ac.in/*",
+        "https://vtopreg.vit.ac.in/*",
+        "https://vtopcc.vit.ac.in/*",
+        "https://vtop.vit.ac.in/*",
+        "https://vtop.vitap.ac.in/*",
+        "https://vtop.vitbhopal.ac.in/*"
+      ]
+    }
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      }
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ffcs-sniper@local",
+      "strict_min_version": "128.0"
+    }
+  }
+}

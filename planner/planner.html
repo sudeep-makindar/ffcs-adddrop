@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FFCS Sniper · Planner</title>
+  <link rel="stylesheet" href="../lib/theme.css">
+  <link rel="stylesheet" href="planner.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+      <div>
+        <h1>FFCS Sniper</h1>
+        <p class="sub" id="meta">Loading catalog…</p>
+      </div>
+      <button type="button" class="countdown" id="countdown" title="Your scheduled start. Click: Ready? checklist" hidden><span id="cdLabel">Starts in</span><b class="mono" id="cdClock"></b></button>
+    </div>
+    <div class="top-actions">
+      <div class="tgroup" aria-label="Sniper">
+        <span class="tcap">Sniper</span>
+        <div class="seg" id="mode" title="What the sniper does on VTOP">
+          <button data-mode="assist">Assist</button>
+          <button data-mode="auto" class="accent">Auto</button>
+        </div>
+        <label class="switch arm" title="Arm the sniper on VTOP (Alt⇧A on VTOP)">
+          <input type="checkbox" id="armed"><span class="track"><span class="thumb"></span></span>
+          <span class="state mono" id="armedLabel">OFF</span>
+        </label>
+        <label class="switch" title="Seat watch: keep checking VTOP for free seats all day (add/drop)">
+          <input type="checkbox" id="watch"><span class="track"><span class="thumb"></span></span>
+          <span class="state mono">WATCH</span>
+        </label>
+      </div>
+      <div class="tgroup" aria-label="Plan">
+        <span class="tcap">Plan</span>
+        <div class="seg half" id="theoryTime" title="When you want your theory classes. Settings → Timetable: prefer or only.">
+          <button data-half="any">Any</button>
+          <button data-half="morning" title="Theory 8:00–13:25">AM</button>
+          <button data-half="evening" title="Theory 14:00–19:25">PM</button>
+        </div>
+        <div class="seg pref" id="teacherPref" title="What a good teacher means when ranking. Hover a rating chip to see why a teacher scores what they do.">
+          <button data-pref="lenient" title="Generous marks and DAs, chill, and not a topper-heavy class (a high class average costs you under relative grading). Uses vitfac tags, VITRATE marks and what the WhatsApp groups said.">Lenient</button>
+          <button data-pref="balanced" title="Teaching, marks and attendance together">Balanced</button>
+          <button data-pref="teaching" title="Learn the most: lectures and teaching first">Teaching</button>
+        </div>
+        <button class="btn small" id="scanBtn" title="Fetch every course VTOP offers you from the open registration tab, all at once (seats, teachers). Shift-click: only your planned courses.">Scan VTOP</button>
+        <button class="btn small primary" id="buildBtn" title="Best-rated teachers with seats, no clashes, for all your courses">Build timetable</button>
+      </div>
+      <div class="tgroup plain" aria-label="Check">
+        <button class="btn small" id="readyBtn" title="Checklist for registration day: what's set, what's missing, one-click fixes">Ready? <b class="ready-count" id="readyCount" hidden></b></button>
+        <button class="btn small" id="reviewsBtn" title="Add what people told you about a teacher: paste messages or screenshots, say if they're chill or strict and how high the class average is. Ranking uses it right away.">Reviews <b class="ready-count" id="reviewsCount" hidden></b></button>
+      </div>
+      <details class="menu" id="moreMenu">
+        <summary class="btn small ghost" title="How to use, Settings, Import, Export">More ▾</summary>
+        <div class="menu-pop">
+        <button class="menu-item" id="guideBtn" title="How FFCS Sniper works, step by step">How to use</button>
+        <button class="menu-item" id="settingsBtn">Settings</button>
+        <button class="menu-item" id="importBtn">Import</button>
+        <button class="menu-item" id="exportBtn">Export</button>
+        </div>
+      </details>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Registration order -->
+    <aside class="col courses">
+      <div class="col-head">
+        <h2>Registration order</h2>
+        <span class="muted small" id="creditTotal"></span>
+      </div>
+      <p class="help">The sniper registers <b>top to bottom</b>. Drag the course whose teacher fills fastest to the top. <span class="muted">★ = wins clashes · toggle = include</span></p>
+      <div class="search">
+        <input id="courseSearch" type="search" placeholder="Add a course — code or title" autocomplete="off" spellcheck="false">
+        <ul class="suggest" id="suggest" hidden></ul>
+      </div>
+      <ol class="course-list" id="courseList"></ol>
+      <div class="col-foot">
+        <button class="btn small ghost" id="addAll" title="Every course VTOP lists for you, across all categories (switched off: turn on the ones you want)">Add all VTOP courses</button>
+        <button class="btn small ghost" id="loadProgramme">Reload programme courses</button>
+        <button class="btn small ghost danger" id="resetStatus" title="Forget which courses were registered">Reset progress</button>
+      </div>
+    </aside>
+
+    <!-- Options for the selected course -->
+    <section class="col options">
+      <div class="col-head course-head" id="courseHead"></div>
+      <div class="filters" id="filters">
+        <input id="facultySearch" type="search" placeholder="Search teacher" autocomplete="off" spellcheck="false">
+        <div class="chips" id="slotChips"></div>
+        <label class="check"><input type="checkbox" id="hideClash"> Hide clashes</label>
+        <label class="check"><input type="checkbox" id="byRating"> Best rated first</label>
+        <label class="check" id="progOnlyWrap"><input type="checkbox" id="progOnly"> Programme slots only</label>
+      </div>
+      <div class="table-wrap">
+        <table class="opts" id="opts">
+          <thead><tr><th>Teacher</th><th>Theory</th><th>Lab</th><th class="cid">Class IDs</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty" id="optsEmpty" hidden></div>
+      </div>
+    </section>
+
+    <!-- Picks + timetable -->
+    <aside class="col picks-col">
+      <div class="col-head"><h2>Your picks <span class="muted" id="picksFor"></span></h2></div>
+      <p class="help">It tries <b>#1</b> first and falls to #2, #3… when a class is full. <span class="muted">Hover a teacher and press <kbd>1</kbd>–<kbd>9</kbd> to rank, <kbd>0</kbd> to remove · drag to reorder · click a name for the full profile.</span></p>
+      <ol class="picks" id="picks"></ol>
+
+      <div class="col-head tt-head"><h2>Week</h2><span class="muted small">#1 picks · hover a row to preview</span><button class="btn small ghost copy-tt-btn" id="copyTtBtn" title="Copy timetable plan summary to clipboard">Copy</button></div>
+      <div class="tt" id="tt"></div>
+      <ul class="legend" id="legend"></ul>
+    </aside>
+  </main>
+
+  <dialog id="settings" class="settings">
+    <form method="dialog">
+      <div class="set-head"><h2>Settings</h2><button class="btn small ghost" value="save">Done</button></div>
+      <nav class="tabs" role="tablist">
+        <button type="button" class="on" data-tab="schedule">Schedule</button>
+        <button type="button" data-tab="watch">Seat watch</button>
+        <button type="button" data-tab="reg">Registration</button>
+        <button type="button" data-tab="alerts">Alerts</button>
+        <button type="button" data-tab="panel">VTOP panel</button>
+        <button type="button" data-tab="data">Data</button>
+      </nav>
+
+      <section class="tab" data-pane="schedule">
+        <label class="set"><span><b>Start automatically at</b><small>The sniper arms itself at this exact time and goes for the registration page. Keep a logged-in registration tab open before then (automatic login can fill supported captchas). Clear it to turn the schedule off.</small></span><input type="datetime-local" name="startAt" step="1"></label>
+        <label class="set"><span><b>Start in</b><small>Auto registers by itself; Assist only selects and alerts you.</small></span><select name="startMode"><option value="auto">Auto</option><option value="assist">Assist</option></select></label>
+        <label class="set"><span><b>Also turn on Seat watch</b><small>Keep checking for free seats after the first round of registrations.</small></span><input type="checkbox" name="startWatch"></label>
+        <label class="set"><span><b>Remind me before</b><small>A notification (and the registration tab brought to front) this long before the start, so you can log in.</small></span><span class="num"><input type="number" name="remindMins" min="0" max="120" step="1"><i>min</i></span></label>
+        <label class="set"><span><b>Stop at</b><small>Disarm at this time (e.g. when the slot closes). Leave empty to keep running.</small></span><input type="datetime-local" name="stopAt" step="1"></label>
+        <label class="set"><span><b>Captcha assist</b><small>Automatically fill supported text captchas on Chennai mock and regular registration pages. Other captchas keep manual assistance.</small></span><input type="checkbox" name="captchaAssist"></label>
+        <label class="set"><span><b>Automatic login</b><small>Sign in once your username, password and supported captcha are ready, then press Start Registration automatically on the instructions page. Uses credentials you type or your browser fills. Pauses on login errors or after three attempts in five minutes. Requires Captcha assist.</small></span><input type="checkbox" name="captchaAutoLogin"></label>
+        <div class="set login-set"><span><b>Remember my VTOP login on this computer</b><small>Then automatic login needs nobody at the keyboard, at the start and whenever VTOP logs you out during the watch. Kept in this browser's extension storage on this laptop only (not encrypted): never exported, synced or sent anywhere except VTOP's own login form. Press Forget after registration. <span id="loginState"></span></small></span>
+          <span class="login-save"><input id="loginU" placeholder="Register no." autocomplete="off" spellcheck="false"><input id="loginP" type="password" placeholder="VTOP password" autocomplete="new-password"><button type="button" class="btn small" id="loginSave">Save</button><button type="button" class="btn small ghost danger" id="loginForget">Forget</button></span></div>
+        <label class="set"><span><b>Keep the laptop awake</b><small>From the reminder until Stop at (and whenever armed), ask the system not to sleep or lock. Closing the lid can still suspend it: keep it open and plugged in.</small></span><input type="checkbox" name="keepAwake"></label>
+        <p class="muted small" id="schedInfo"></p>
+      </section>
+
+      <section class="tab" data-pane="watch" hidden>
+        <label class="set"><span><b>Watch for free seats</b><small>While armed, keep re-checking every course where you don't have your #1 yet, in the background, and grab a seat the moment one frees up (Auto mode). In Assist mode it only alerts you.</small></span><input type="checkbox" name="watch"></label>
+        <label class="set"><span><b>Check every</b><small>Time between rounds. Each round checks every course you still need, all at once, so with 1 s each of them is looked at every second. For the first minute after the start, rounds run back to back regardless.</small></span><span class="num"><input type="number" name="watchGap" min="0.5" max="30" step="0.5"><i>s</i></span></label>
+        <label class="set"><span><b>Re-scan every course every</b><small>While watching, fetch every course VTOP offers (all categories, in parallel) this often: new teachers, seat counts, and any better opening for your courses. 0 turns it off.</small></span><span class="num"><input type="number" name="rescanMins" min="0" max="120" step="0.5"><i>min</i></span></label>
+        <label class="set"><span><b>Courses you don't have go first</b><small>Check courses you have no class in twice as often as ones you only want to upgrade.</small></span><input type="checkbox" name="priorityEmpty"></label>
+        <label class="set"><span><b>Swap to a better teacher</b><small>Drop a class you hold to take a better one: when a better teacher is seen open, and when a ★ course's better class is blocked by a lower-priority course (that one is dropped and re-registered around it). If the new class fills in that split second it takes the best one left, usually your old class. Off: it only alerts you.</small></span><input type="checkbox" name="allowSwap"></label>
+        <label class="set"><span><b>Look inside courses you hold</b><small>VTOP hides the seats of a course once you're registered in it, so better teachers there can't be seen. With this on, every so often it drops such a course, looks, and at once registers the best open class (your old one if nothing better). Only when your class had enough free seats to be sure of getting it back. If VTOP asks for an e-mail OTP to drop, you'll be alerted to type it.</small></span><input type="checkbox" name="peekDrop"></label>
+        <label class="set"><span><b>Look every</b><small>How often each course you hold (with a better teacher ranked above yours) gets such a look.</small></span><span class="num"><input type="number" name="peekMins" min="1" max="240" step="1"><i>min</i></span></label>
+        <label class="set"><span><b>Only if your class had</b><small>Free seats your own class must have had when last seen. Twice this if it hasn't been seen for 30 minutes.</small></span><span class="num"><input type="number" name="peekMargin" min="1" max="60" step="1"><i>seats</i></span></label>
+        <label class="set"><span><b>Add better teachers automatically</b><small>When VTOP shows a teacher (including ones missing from the PDF) who rates better than some of your picks, rank them in above those picks. Never one you removed, one in the other theory half, or one that clashes with what you hold.</small></span><input type="checkbox" name="autoAddBetter"></label>
+        <label class="set"><span><b>Only swap for at least</b><small>How many ranks better a class must be before it is worth dropping yours. 1 = any better teacher.</small></span><span class="num"><input type="number" name="swapMinGain" min="1" max="10" step="1"><i>ranks</i></span></label>
+        <label class="set"><span><b>Never take a clashing class</b><small>Skip any open class that clashes with something you hold in another course.</small></span><input type="checkbox" name="skipClashes"></label>
+        <div class="set two"><span><b>Active hours</b><small>Only watch between these times (leave both empty to watch all day and night).</small></span><span class="range"><input type="time" name="watchFrom"><i>to</i><input type="time" name="watchUntil"></span></div>
+        <label class="set"><span><b>Retry when VTOP shows no seat counts</b><small>If the page doesn't show how many seats are left, every class looks open, so a rejected class is tried again only after this long.</small></span><span class="num"><input type="number" name="blindRetry" min="15" max="600" step="5"><i>s</i></span></label>
+        <label class="set"><span><b>Give up on a grab after</b><small>If a grab hasn't finished by then (page stuck, lab list never loaded), stop and go back to watching.</small></span><span class="num"><input type="number" name="grabTimeout" min="10" max="120" step="5"><i>s</i></span></label>
+        <label class="set"><span><b>Back off at most</b><small>When VTOP errors or is overloaded, checks slow down 2 s → 4 s → 8 s … up to this.</small></span><span class="num"><input type="number" name="backoffMax" min="10" max="600" step="10"><i>s</i></span></label>
+      </section>
+
+      <section class="tab" data-pane="reg" hidden>
+        <label class="set"><span><b>Teachers you want</b><small>How Build timetable, Auto-rank and the seat watch rate teachers. Lenient: generous marks and DAs, chill, not a topper-heavy class; every high-average teacher ranks below every average or chill one (vitfac tags such as “Basically free DA marks” and “High Class Average”, VITRATE marks, and what the WhatsApp groups said). Same as the switch in the top bar.</small></span><select name="teacherPref"><option value="lenient">Lenient, not a topper class</option><option value="balanced">Balanced</option><option value="teaching">Best teaching</option></select></label>
+        <label class="set"><span><b>Theory time</b><small>Morning theory is 8:00–13:25 (labs then fall in the afternoon); evening theory is 14:00–19:25. Auto-rank and Build timetable put this half first.</small></span><select name="theoryTime"><option value="any">Any time</option><option value="morning">Morning</option><option value="evening">Evening</option></select></label>
+        <label class="set"><span><b>Only that half</b><small>Never take a theory class in the other half: not in Build timetable or Auto-rank, and the sniper on VTOP never registers one. A course with nothing in your half is left out, and you're alerted at once if a course ever ends up registered in the other half.</small></span><input type="checkbox" name="theoryStrict"></label>
+        <label class="set"><span><b>Only my programme's classes</b><small>Build timetable and Auto-rank use only the sections on your programme sheet, plus anything VTOP has shown you. The offered list also has other programmes' sections of the same course, which VTOP doesn't show you (in the mock, 25BCE saw only B1/B2 for Computer Networks).</small></span><input type="checkbox" name="progOnly"></label>
+        <label class="set"><span><b>Register directly (fast)</b><small>Auto mode with Seat watch: a seat it finds is registered at once from the background with the same request VTOP's Register button sends (checked against your recorded registrations), several courses of a category together, instead of clicking through the pages. Off: it clicks through the pages like you would.</small></span><input type="checkbox" name="directRegister"></label>
+        <label class="set"><span><b>Minimum credits</b><small>Below this, getting a seat beats getting your teacher: when nothing you ranked is open it takes any teacher in your theory half, then the other half (you're alerted), and as a last resort switches on courses in your list that are turned off, one at a time. Counted from View / Modify. 0 turns it off.</small></span><span class="num"><input type="number" name="minCredits" min="0" max="40" step="1"><i>credits</i></span></label>
+        <label class="set"><span><b>Maximum credits</b><small>The most VTOP lets you register (it refuses courses past it). Build and Ready? show which courses in your order fall beyond it. 0 = not set.</small></span><span class="num"><input type="number" name="maxCredits" min="0" max="40" step="1"><i>cr</i></span></label>
+        <label class="set"><span><b>Move to the next course automatically</b><small>Auto mode: after a registration succeeds, open the next course in your order.</small></span><input type="checkbox" name="autoAdvance"></label>
+        <label class="set"><span><b>Accept VTOP confirmations</b><small>Auto mode: answer “Are you sure?” prompts and OK result boxes instantly.</small></span><input type="checkbox" name="acceptDialogs"></label>
+        <label class="set"><span><b>Wait before pressing Register</b><small>Pause after selecting the theory/lab so VTOP's own scripts can react. Lower is faster; raise it if VTOP complains nothing is selected.</small></span><span class="num"><input type="number" name="clickDelay" min="0" max="2000" step="20"><i>ms</i></span></label>
+        <label class="set"><span><b>Keep retrying until registration opens</b><small>When VTOP says registration isn't open yet, reopen the page every few seconds while armed.</small></span><input type="checkbox" name="retryWhenClosed"></label>
+        <label class="set"><span><b>Retry every</b><small>Seconds between those retries. Keep it ≥ 5; hammering VTOP slows everyone down.</small></span><span class="num"><input type="number" name="retrySeconds" min="3" max="60" step="1"><i>s</i></span></label>
+        <label class="set"><span><b>Hold the slot if every teacher is full</b><small>For a course you have nothing in, take any teacher with seats in one of your ranked slots, so your timetable survives. The watcher keeps trying to upgrade afterwards.</small></span><input type="checkbox" name="fallbackAnySeat"></label>
+      </section>
+
+      <section class="tab" data-pane="alerts" hidden>
+        <label class="set"><span><b>Sound alerts</b><small>Chime on success, buzz when a pick is full or rejected.</small></span><input type="checkbox" name="sound"></label>
+        <label class="set"><span><b>Volume</b><small></small></span><span class="num"><input type="number" name="soundVolume" min="0" max="100" step="5"><i>%</i></span></label>
+        <label class="set"><span><b>Desktop notifications</b><small>Show system notifications from FFCS Sniper (the ones below).</small></span><input type="checkbox" name="notify"></label>
+        <label class="set"><span><b>…when a seat is grabbed</b><small>Registered, swapped, or a swap that went wrong.</small></span><input type="checkbox" name="notifyGrab"></label>
+        <label class="set"><span><b>…when a better seat opens</b><small>Only when it can't grab it by itself (Assist mode, or swaps off).</small></span><input type="checkbox" name="notifyOpen"></label>
+        <label class="set"><span><b>…when VTOP logs you out</b><small>Watching pauses until you log in again.</small></span><input type="checkbox" name="notifySession"></label>
+        <label class="set"><span><b>Flash the tab title</b><small>Blink the VTOP tab's title when something happens, so you spot it among other tabs.</small></span><input type="checkbox" name="flashTitle"></label>
+        <label class="set"><span><b>Phone alerts (ntfy)</b><small>The same alerts on your phone: install the free <b>ntfy</b> app, subscribe to this topic, and paste it here. Anyone who knows the topic can read it, so use the random one. Empty = off.</small></span><span class="phone-topic"><input type="text" name="phoneTopic" placeholder="off" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9_\-]{6,64}"><button type="button" class="btn small ghost" id="phoneNew" title="Make a random private topic">Random</button></span></label>
+        <div class="dialog-actions left"><button type="button" class="btn small ghost" id="testAlert">Test sound + notification</button><button type="button" class="btn small ghost" id="phoneTest">Send a test to my phone</button></div>
+      </section>
+
+      <section class="tab" data-pane="panel" hidden>
+        <label class="set"><span><b>Panel position</b><small>Where the FFCS Sniper panel sits on VTOP.</small></span><select name="panelPos"><option value="br">Bottom right</option><option value="bl">Bottom left</option><option value="tr">Top right</option><option value="tl">Top left</option></select></label>
+        <label class="set"><span><b>Start minimised</b><small>Show only the small pill until you click it.</small></span><input type="checkbox" name="startCollapsed"></label>
+        <label class="set"><span><b>Mark rows on the VTOP page</b><small>The #1 / #2 FULL badges and green outlines on VTOP's own tables.</small></span><input type="checkbox" name="pageMarks"></label>
+        <label class="set"><span><b>Log lines</b><small>How many recent events the panel shows.</small></span><span class="num"><input type="number" name="logLines" min="0" max="80" step="1"></span></label>
+        <label class="set"><span><b>Big log</b><small>Larger text and a wider panel, showing the last 80 events. Also the “Bigger” button on the panel's log.</small></span><input type="checkbox" name="logBig"></label>
+        <div class="keys"><b>Keyboard on VTOP</b>
+          <span><kbd>Alt⇧A</kbd> arm / disarm</span><span><kbd>Alt⇧W</kbd> seat watch on / off</span>
+          <span><kbd>Alt⇧G</kbd> grab now</span><span><kbd>Alt⇧N</kbd> open next course</span><span><kbd>Alt⇧F</kbd> toolbar popup</span></div>
+      </section>
+
+      <section class="tab" data-pane="data" hidden>
+        <div class="set"><span><b>Learned requests</b><small id="probeInfo">How the watcher checks each course in the background. Clear it if checks keep failing after VTOP changes; it relearns next time you open Course Registration.</small></span><button type="button" class="btn small ghost" id="clearProbes">Clear</button></div>
+        <div class="set"><span><b>Seen on VTOP</b><small id="seatInfo">Seat numbers and classes VTOP has shown, including teachers that aren't in the PDF (tagged NEW).</small></span><button type="button" class="btn small ghost" id="clearSeats">Clear</button></div>
+        <div class="set"><span><b>Progress</b><small>Which courses are marked registered, and with whom. Your picks stay.</small></span><button type="button" class="btn small ghost danger" id="resetStatus2">Reset</button></div>
+        <label class="set"><span><b>Record VTOP pages</b><small>Keep copies of the registration pages and answers FFCS Sniper reads (passwords, captchas and cookies are never kept), so the next version can be tested against the real site. Stays on this computer.</small></span><input type="checkbox" name="recordPages"></label>
+        <div class="set"><span><b>Recorded pages</b><small id="recInfo">None yet.</small></span><span class="btn-pair"><button type="button" class="btn small ghost" id="recSave">Download</button><button type="button" class="btn small ghost danger" id="recClear">Clear</button></span></div>
+        <div class="set"><span><b>Restore defaults</b><small>Put every setting on this screen back to how it shipped. Your plan is not touched.</small></span><button type="button" class="btn small ghost danger" id="restoreDefaults">Restore</button></div>
+      </section>
+    </form>
+  </dialog>
+
+  <dialog id="importDlg">
+    <form method="dialog">
+      <h2>Import</h2>
+      <p class="muted">Pick a JSON file exported from <b>ffcsmaker</b> (Export → JSON on a timetable) or a plan exported from FFCS Sniper. Several ffcsmaker timetables in one file become backup picks #2, #3…</p>
+      <div class="dialog-actions">
+        <button class="btn ghost" value="cancel">Cancel</button>
+        <button class="btn primary" value="pick" id="importPick">Choose file…</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="resultDlg" class="result">
+    <form method="dialog">
+      <div class="set-head"><h2>Your timetable</h2><span class="muted small" id="resultMeta"></span><button class="btn small ghost" id="copyResultBtn" type="button" title="Copy timetable summary to clipboard">Copy Summary</button><button class="btn small ghost" id="redoAll" title="Throw away every ranking (including teachers you removed) and build again from ratings, seats and your theory time">Redo all from scratch</button><button class="btn small ghost" value="close">Close</button></div>
+      <div class="result-body">
+        <div class="tt big" id="resultTT"></div>
+        <div class="credit-strip" id="resultCredits"></div>
+        <table class="result-list"><thead><tr><th></th><th>Course</th><th title="This course's credits (theory + lab), and the running total in registration order">Credits</th><th>Teacher you get now</th><th>Slots</th><th>Seats</th><th>Watching for</th></tr></thead><tbody id="resultRows"></tbody></table>
+        <div class="whatif" id="resultWhatIf" hidden></div>
+        <p class="muted small" id="resultNote"></p>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="guideDlg" class="guide-dialog">
+    <form method="dialog">
+      <div class="set-head">
+        <h2>How to use FFCS Sniper</h2>
+        <button class="btn small ghost" value="close">Close</button>
+      </div>
+      <nav class="tabs" role="tablist" id="guideTabs">
+        <button type="button" class="on" data-guide-tab="quickstart">Quick start</button>
+        <button type="button" data-guide-tab="ranking">Teachers &amp; ratings</button>
+        <button type="button" data-guide-tab="regday">Registration day</button>
+        <button type="button" data-guide-tab="watch">Seat watch</button>
+        <button type="button" data-guide-tab="trouble">If something's off</button>
+        <button type="button" data-guide-tab="shortcuts">Shortcuts</button>
+      </nav>
+
+      <section class="tab guide-content" data-guide-pane="quickstart">
+        <ol class="guide-steps">
+          <li><b>Switch on your courses.</b> The left column lists your programme's courses. Toggle on the ones you're taking; ☆ makes a course a priority (it keeps its best teacher in a clash and registers first). Drag to set the registration order.</li>
+          <li><b>Pick when you want theory</b> with <b>AM / PM</b> in the top bar, and what a good teacher means with <b>Lenient / Balanced / Teaching</b>.</li>
+          <li><b>Press Build timetable.</b> Every switched-on course gets every teacher ranked, best first, with no clashes. Click a course to adjust: hover a teacher and press <kbd>1</kbd>–<kbd>9</kbd>, or drag.</li>
+          <li><b>Press Ready?</b> It checks everything for registration day (start time, mode, old mock data, courses without picks, avoided teachers) and fixes most of it in one click.</li>
+          <li><b>Before your slot:</b> keep the browser open and the laptop plugged in with the lid open (FFCS Sniper keeps it from sleeping). At the reminder the registration tab opens: log in, or let it log in by itself with <b>Settings → Schedule → Remember my VTOP login</b>. At the start second the sniper arms itself and registers.</li>
+        </ol>
+        <div class="guide-new"><b>New in 1.6</b>
+          <ul>
+            <li><b>Precise reviews</b>: marking scale, class average (and the quoted number), teaching stars, attendance, DA and paper difficulty, tags, grade, who said it. All of it changes the ranking.</li>
+            <li><b>Import WhatsApp chat</b> (in Reviews): finds what people said about each teacher and lets you keep what's right. <b>Share reviews</b> with friends and add theirs.</li>
+            <li><b>Compare</b> a course's teachers side by side, with <b>seat history</b> graphs from the seat watch.</li>
+            <li><b>Build timetable</b> shows credits: per course, running total, min / cap marks, hours per day, and <b>what if</b> you dropped a course.</li>
+            <li><b>Hands-free login</b>, <b>phone alerts</b> (ntfy), <b>maximum credits</b>, <b>keep awake</b>, <b>record VTOP pages</b> (Settings).</li>
+            <li>Shortcuts: <kbd>/</kbd> search · <kbd>B</kbd> build · <kbd>R</kbd> ready · <kbd>V</kbd> reviews · <kbd>C</kbd> compare · <kbd>J</kbd>/<kbd>K</kbd> courses · <kbd>?</kbd> guide.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="tab guide-content" data-guide-pane="ranking" hidden>
+        <p><b>The chip next to each teacher</b> is the score used for ranking (out of 5) under your preference, then W% and the review count. Hover it for the full story: vitfac tags with how many students chose each one, VITRATE stars, and what was said in the WhatsApp groups (💬 with how many people said it; one person alone counts half).</p>
+        <p><b>Teacher profiles:</b> click any teacher's name (in the class list, your picks, the timetable legend or the Build result), or a coloured class in the timetable grid. You get their photo, every class they teach this semester with seats, all vitfac tags and scores, VITRATE stars, what the WhatsApp groups said, your own reviews, and buttons to search Google, Reddit, their VIT profile and Google Scholar. The ＋ on a timetable class or next to a rating adds a review straight away.</p>
+        <p><b>Your own reviews:</b> press <b>Reviews</b> in the top bar, or the small <b>＋</b> next to any teacher's rating. Pick the teacher, set the marking scale (very strict → very lenient), class average (low → topper class, and the number if someone quoted it), teaching stars, attendance, DA and paper difficulty, tags like “Free DA marks” or “No partial marks”, the grade they got and who said it; paste the chat messages, paste (Ctrl+V) or drop screenshots. Set how many different people said it: one person counts half, two or more count in full, and “I had this teacher myself” counts as two. Ranking changes straight away; press <b>Re-rank and rebuild timetable</b> to reorder your picks. Teachers with your reviews show ✍ instead of 💬. Every saved review has <b>Edit</b> (loads it back into the form; Update saves it in place) and <b>Delete</b>.</p>
+        <ul class="guide-list">
+          <li><span class="flag len">lenient</span> marks generously or is chill · <span class="flag strict-demo">strict</span> gatekeeps marks, mass-fails or grades with bias</li>
+          <li><span class="flag high">high avg</span> the class average runs high (a topper class: under relative grading that costs you) · <span class="flag avoid">avoid</span> the group said don't take · <span class="flag note">💬</span> a note from the group</li>
+          <li><b>Lenient</b> weighs DA marks, vibe, “Basically free DA marks” / “Actually wants you to pass”, and VITRATE marks, and pushes down “Gatekeeps internal marks”, “Mass fails”, “Biased grader” and “High Class Average”.</li>
+          <li>Teachers nobody reviewed count as neutral (3★): above badly rated ones, below well rated ones.</li>
+          <li>The group's notes live in <code>data/notes.js</code>, one line per teacher (by employee number). Edit it and reload the extension to add your own.</li>
+        </ul>
+      </section>
+
+      <section class="tab guide-content" data-guide-pane="regday" hidden>
+        <ul class="guide-list">
+          <li><b>Scheduled start</b> (Settings → Schedule): at the exact second it arms itself in Auto mode (with Seat watch if set) and goes for the registration page. A notification comes a few minutes before, so you can log in. <b>Stop at</b> disarms it later.</li>
+          <li><b>Automatic login</b>: on the Chennai registration pages, supported captchas are read locally, Sign In is pressed once your browser has filled the username and password, and Start Registration after that. Wrong password or an unreadable captcha: it pauses and lets you type.</li>
+          <li><b>Auto</b> selects your best open class, presses Register, accepts the “Are you sure?”, reads the result, moves to your next pick if it failed, then to the next course. <b>Assist</b> only highlights and pre-selects; you press Register (or <kbd>Alt</kbd><kbd>Shift</kbd><kbd>G</kbd>).</li>
+          <li>The panel in the corner of VTOP shows the page, your picks (open / full / not listed), progress, credits and a log. <b>–</b> shrinks it.</li>
+          <li><b>Use one VTOP tab.</b> Opening a second one ends the first one's session.</li>
+        </ul>
+      </section>
+
+      <section class="tab guide-content" data-guide-pane="watch" hidden>
+        <ul class="guide-list">
+          <li>With Seat watch on (and armed in Auto), the open registration tab checks every course you still want every second, in the background, without changing the page you're looking at.</li>
+          <li>The moment a teacher ranked above what you hold has a seat, it registers them (and drops the worse class) straight away.</li>
+          <li><b>Look inside courses you hold</b>: VTOP hides seats once you're registered, so every few minutes it drops such a course, looks, and re-registers the best open class within about 2–3 seconds, only when your own class had spare seats.</li>
+          <li>Courses with nothing yet go first. If you're below <b>Minimum credits</b>, a seat beats your teacher.</li>
+          <li>If VTOP logs you out it pauses and notifies you. Log in and press <b>Resume</b> on the panel.</li>
+        </ul>
+      </section>
+
+      <section class="tab guide-content" data-guide-pane="trouble" hidden>
+        <p><b>“Can't reach VTOP” or flaky answers in Ready?:</b> on campus Wi-Fi the network's DNS sometimes fails to look up vtopregcc.vit.ac.in. Pin its address for the registration days with <code>echo "122.187.117.185 vtopregcc.vit.ac.in" | sudo tee -a /etc/hosts</code> (Linux/macOS; remove the line afterwards), or switch to mobile data / another network.</p>
+        <p><b>Clock:</b> Ready? compares your laptop's clock with VTOP's. If it says you're seconds behind, turn on automatic time in your system settings. While the window runs, FFCS Sniper keeps the laptop from sleeping (Chrome/Brave), but closing the lid can still suspend it: keep it open and plugged in.</p>
+        <p><b>Don't reload the extension during registration:</b> it stops the sniper in the open VTOP tab until you reload that tab.</p>
+        <ul class="guide-list">
+          <li><b>“Registration isn't open”</b>: leave it armed; it re-clicks Course Registration every few seconds until it opens.</li>
+          <li><b>A course says “no evening/morning theory class”</b>: nothing is offered in your half. Switch AM/PM to Any, or turn the course off.</li>
+          <li><b>A teacher you want isn't in the list</b>: press Scan VTOP once you're logged in; teachers VTOP shows that aren't in the PDF appear tagged NEW.</li>
+          <li><b>Old counts from the mock registration</b>: Ready? → Clear mock leftovers (or Settings → Data).</li>
+          <li><b>Something on VTOP isn't picked up</b>: press <b>Copy debug</b> on the panel; it copies a snapshot of the page structure.</li>
+          <li><b>Back up your plan</b> with Export before the day; Import brings it back (or loads an ffcsmaker JSON).</li>
+        </ul>
+      </section>
+
+      <section class="tab guide-content" data-guide-pane="shortcuts" hidden>
+        <div class="keys-grid">
+          <div><kbd>1</kbd>–<kbd>9</kbd></div><div>Planner: give the teacher under the mouse that rank</div>
+          <div><kbd>0</kbd></div><div>Planner: remove the teacher under the mouse from your picks</div>
+          <div><kbd>/</kbd></div><div>Planner: search teachers of this course</div>
+          <div><kbd>B</kbd></div><div>Planner: Build timetable</div>
+          <div><kbd>R</kbd></div><div>Planner: Ready? checklist</div>
+          <div><kbd>V</kbd></div><div>Planner: your Reviews</div>
+          <div><kbd>C</kbd></div><div>Planner: compare this course's teachers</div>
+          <div><kbd>J</kbd> <kbd>K</kbd></div><div>Planner: next / previous course</div>
+          <div><kbd>?</kbd></div><div>Planner: this guide</div>
+          <div><kbd>Alt</kbd><kbd>Shift</kbd><kbd>A</kbd></div><div>VTOP: arm / disarm</div>
+          <div><kbd>Alt</kbd><kbd>Shift</kbd><kbd>W</kbd></div><div>VTOP: Seat watch on / off</div>
+          <div><kbd>Alt</kbd><kbd>Shift</kbd><kbd>G</kbd></div><div>VTOP: register the selected class now</div>
+          <div><kbd>Alt</kbd><kbd>Shift</kbd><kbd>N</kbd></div><div>VTOP: open the next course</div>
+          <div><kbd>Alt</kbd><kbd>Shift</kbd><kbd>F</kbd></div><div>Anywhere: the FFCS Sniper popup</div>
+        </div>
+      </section>
+      <div class="dialog-actions">
+        <button class="btn primary" value="close">Got it</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="readyDlg" class="ready-dialog">
+    <form method="dialog">
+      <div class="set-head">
+        <h2>Ready for registration?</h2>
+        <span class="muted small" id="readyMeta"></span>
+        <button class="btn small ghost" value="close">Close</button>
+      </div>
+      <ul class="checks" id="readyList"></ul>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" id="readyCopy" title="Copy your timetable and picks as text">Copy plan as text</button>
+        <button class="btn primary" value="close">Done</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="reviewsDlg" class="reviews-dialog">
+    <form method="dialog">
+      <div class="set-head">
+        <h2>Your reviews</h2>
+        <span class="muted small">Add what people told you about a teacher. Ranking, Build timetable and the seat watch use it straight away, together with vitfac, VITRATE and the group notes.</span>
+        <button class="btn small ghost" value="close">Close</button>
+      </div>
+      <div class="rev-body">
+        <section class="rev-form" id="revForm">
+          <div class="rev-form-title"><b id="revFormTitle">New review</b><button type="button" class="btn small ghost" id="revCancelEdit" hidden>Cancel edit</button></div>
+          <label class="rev-field"><span>Teacher</span>
+            <input id="revTeacher" list="revTeachers" placeholder="Type a name or course code, e.g. Amit or BAMAT205" autocomplete="off">
+            <datalist id="revTeachers"></datalist>
+            <small class="muted" id="revTeacherInfo"></small>
+          </label>
+          <div class="rev-grid">
+            <div class="rev-field wide"><span>Marking <small class="muted">how they grade DAs, CATs, FAT</small></span>
+              <div class="seg scale" id="revLenient"><button type="button" data-v="-2">Very strict</button><button type="button" data-v="-1">Strict</button><button type="button" data-v="0">Fair</button><button type="button" data-v="1">Lenient</button><button type="button" data-v="2">Very lenient</button><button type="button" data-v="" class="on ns">Not said</button></div>
+            </div>
+            <div class="rev-field wide"><span>Class average <small class="muted">under relative grading a topper class costs you</small></span>
+              <div class="seg scale" id="revAvg"><button type="button" data-v="low">Low</button><button type="button" data-v="mid">Average</button><button type="button" data-v="high">High</button><button type="button" data-v="topper">Topper class</button><button type="button" data-v="" class="on ns">Not said</button></div>
+            </div>
+            <div class="rev-field"><span>Teaching</span>
+              <div class="stars" id="revTeach" role="radiogroup" aria-label="Teaching"><button type="button" data-v="1" aria-label="1 star">★</button><button type="button" data-v="2" aria-label="2 stars">★</button><button type="button" data-v="3" aria-label="3 stars">★</button><button type="button" data-v="4" aria-label="4 stars">★</button><button type="button" data-v="5" aria-label="5 stars">★</button><button type="button" class="clear" data-v="" title="Not said">✕</button></div>
+            </div>
+            <div class="rev-field"><span>Attendance</span>
+              <div class="seg mini3" id="revAttend"><button type="button" data-v="relaxed">Relaxed</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="strict">Strict</button></div>
+            </div>
+            <div class="rev-field"><span>DAs / assignments</span>
+              <div class="seg mini3" id="revDA"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Hard</button></div>
+            </div>
+            <div class="rev-field"><span>CAT / FAT papers</span>
+              <div class="seg mini3" id="revExams"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Hard</button></div>
+            </div>
+            <div class="rev-field wide"><span>Tags</span>
+              <div class="tagpick" id="revTags"></div>
+            </div>
+          </div>
+          <div class="rev-row">
+            <label class="rev-field"><span>For course</span><select id="revCourse"><option value="">Any course</option></select></label>
+            <label class="rev-field"><span>Grade they got</span><select id="revGrade"><option value="">–</option><option>S</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option></select></label>
+            <label class="rev-field small"><span>Class avg quoted</span><input id="revAvgNum" placeholder="e.g. 39.4/50" maxlength="20"></label>
+          </div>
+          <div class="rev-row">
+            <div class="rev-field"><span>Who says so</span>
+              <div class="seg mini3" id="revSource"><button type="button" data-v="me">I had them</button><button type="button" data-v="friend">A friend did</button><button type="button" data-v="senior">Senior</button><button type="button" data-v="group" class="on">Group chat</button><button type="button" data-v="other">Other</button></div>
+            </div>
+            <label class="rev-field small"><span>How many people</span><input type="number" id="revPeople" min="1" max="50" value="1"></label>
+            <label class="rev-check"><input type="checkbox" id="revAvoid"> Told to avoid</label>
+            <input type="checkbox" id="revMine" hidden>
+          </div>
+          <label class="rev-field"><span>Messages</span>
+            <textarea id="revText" rows="4" placeholder="Paste the chat messages here. You can also paste (Ctrl+V) or drop screenshots anywhere in this box."></textarea>
+          </label>
+          <div class="rev-imgs" id="revImgs"></div>
+          <div class="rev-actions">
+            <label class="btn small ghost">Add screenshots<input type="file" id="revFiles" accept="image/*" multiple hidden></label>
+            <span class="muted small" id="revHint">One person's word counts half. Two or more who agree count in full.</span>
+            <button type="button" class="btn primary" id="revSave">Save review</button>
+          </div>
+        </section>
+        <section class="rev-list">
+          <div class="rev-list-head"><b>Saved</b><span class="muted small" id="revListMeta"></span></div>
+          <div id="revList"></div>
+        </section>
+      </div>
+      <div class="dialog-actions">
+        <label class="btn ghost" title="Read a WhatsApp chat export (.zip or .txt): finds what people said about teachers, you pick what to keep">Import WhatsApp chat<input type="file" id="waFile" accept=".zip,.txt,application/zip,text/plain" hidden></label>
+        <button type="button" class="btn ghost" id="revExport" title="Save your reviews (with screenshots) to a file you can send to friends">Share reviews</button>
+        <label class="btn ghost" title="Add reviews a friend shared with you">Add a friend's reviews<input type="file" id="revImport" accept=".json,application/json" hidden></label>
+        <span class="muted small rev-rebuild-hint" id="revRebuildHint" hidden>Your picks were ranked before these reviews.</span>
+        <button type="button" class="btn" id="revRebuild" title="Re-rank every course with your reviews and rebuild the timetable">Re-rank and rebuild timetable</button>
+        <button class="btn primary" value="close">Done</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="waDlg" class="wa-dialog">
+    <form method="dialog">
+      <div class="set-head"><h2>From the WhatsApp chat</h2><span class="muted small" id="waMeta"></span><button class="btn small ghost" value="close">Close</button></div>
+      <div class="wa-tools">
+        <label class="rev-check"><input type="checkbox" id="waAll"> Teachers of every course (not just your plan)</label>
+        <label class="rev-check"><input type="checkbox" id="waOpinion" checked> Only where someone gave an opinion</label>
+        <span class="muted small">Ticked ones become reviews. Check the guesses: the messages are below each teacher. Senders aren't stored, only how many different people spoke.</span>
+      </div>
+      <div class="wa-list" id="waList"></div>
+      <div class="dialog-actions">
+        <span class="muted small" id="waCount"></span>
+        <button type="button" class="btn primary" id="waAdd">Add ticked as reviews</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="cmpDlg" class="cmp-dialog">
+    <form method="dialog">
+      <div class="set-head"><h2>Compare teachers</h2><span class="muted small" id="cmpTitle"></span><button class="btn small ghost" value="close">Close</button></div>
+      <div class="cmp-chips" id="cmpChips"></div>
+      <div class="cmp-wrap" id="cmpTable"></div>
+    </form>
+  </dialog>
+  <dialog id="facDlg" class="fac-dialog">
+    <form method="dialog">
+      <div class="fac-head" id="facHead"></div>
+      <div class="fac-body" id="facBody"></div>
+      <div class="dialog-actions">
+        <span class="muted small fac-foot" id="facFoot"></span>
+        <button type="button" class="btn" id="facReview">＋ Add a review</button>
+        <button class="btn primary" value="close">Close</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="lightbox" id="lightbox"><img id="lightboxImg" alt="screenshot"></dialog>
+
+  <div class="scanbar" id="scanBar" hidden><span id="scanText"></span><span class="bar"><i id="scanFill"></i></span></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../lib/core.js"></script>
+  <script src="../data/catalog.js"></script>
+  <script src="../data/programme.js"></script>
+  <script src="../data/ratings.js"></script>
+  <script src="../data/ratings-vitfac.js"></script>
+  <script src="../data/notes.js"></script>
+  <script src="../lib/rank.js"></script>
+  <script src="../lib/whatsapp.js"></script>
+  <script src="planner.js"></script>
+</body>
+</html>
