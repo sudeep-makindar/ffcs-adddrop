@@ -963,7 +963,11 @@
     if (at >= 0) forget(course, course.choices.splice(at, 1)[0]);
     else {
       const opt = optionsOf(course.code).find((o) => o.id === id);
-      course.choices.push(toChoice(opt));
+      // Add/drop: a teacher you add goes just above the class you hold (it is only worth taking if better).
+      const st = plan.status[course.code];
+      const heldAt = st && st.state === "registered" ? course.choices.findIndex((c) => c.id === st.choiceId) : -1;
+      if (heldAt >= 0) course.choices.splice(heldAt, 0, toChoice(opt));
+      else course.choices.push(toChoice(opt));
       if (course.removed) course.removed = course.removed.filter((x) => x !== id);
       if (!course.enabled) course.enabled = true;
     }

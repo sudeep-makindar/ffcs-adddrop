@@ -207,7 +207,7 @@
       if (isOurs(table) || !isRegisteredTable(table)) continue;
       for (const tr of table.querySelectorAll("tr")) {
         const t = textOf(tr);
-        const code = (/^\s*([A-Z]{3,5}\d{3}[A-Z]?)\b/.exec(t) || [])[1];
+        const code = (/^\s*(?:\d{1,3}\.?\s*\|?\s*)?([A-Z]{3,5}\d{3}[A-Z]?)\b/.exec(t) || [])[1]; // a "Sl.No" column may come first
         if (!code || !/registered/i.test(t)) continue;
         const r = (out[code] = out[code] || { ids: [], slots: [], fac: "" });
         r.ids.push(...(t.match(CLASS_ID_RE) || []));
@@ -219,6 +219,31 @@
     return out;
   }
 
+  /**
+   * Add/drop: every course on View / Modify that the plan doesn't have yet is added from the offered list,
+   * with the class you hold as its only pick and switched off ("keep"). Rank better teachers above it in
+   * the planner and it switches on by itself.
+   */
+  function importHeld(reg) {
+    const RAW = globalThis.FFCS_CATALOG;
+    if (!RAW) return 0;
+    let added = 0;
+    for (const [code, r] of Object.entries(reg)) {
+      if (plan.courses.some((c) => c.code === code)) continue;
+      const c = F.loadCatalog({ titles: RAW.titles, classes: rawByCode(code) }).get(code);
+      const opts = c ? F.optionsFor(c) : [];
+      const o =
+        opts.find((x) => [x.theory, x.lab].filter(Boolean).every((p) => r.ids.includes(p.classId)) && [x.theory, x.lab].filter(Boolean).length === (c.theory.length && c.lab.length ? 2 : 1)) ||
+        opts.find((x) => x.theory && r.ids.includes(x.theory.classId)) ||
+        opts.find((x) => x.theory && r.slots.some((s) => F.sameSlot(s, x.theory.slot)) && F.facultyMatches(x.theory.faculty, r.fac));
+      const part = (p) => p && { classId: p.classId, slot: p.slot, faculty: p.faculty, erp: p.erp };
+      plan.courses.push({ code, title: (c && c.title) || (RAW.titles && RAW.titles[code]) || code, enabled: false, fromVtop: true, choices: o ? [{ id: o.id, theory: part(o.theory), lab: part(o.lab) }] : [] });
+      added++;
+    }
+    if (added) log(`Added ${added} course${added > 1 ? "s" : ""} you hold from View / Modify — rank better teachers above yours in the planner`, "ok");
+    return added;
+  }
+
   /** Bring the plan in line with what VTOP says you hold (including courses you registered yourself). */
   async function syncRegistered(reg) {
     if (!plan) return;
@@ -227,6 +252,7 @@
       st.syncedAt = Date.now(); // an empty View / Modify: you hold nothing yet
       return;
     }
+    const added = importHeld(reg);
     let changed = 0;
     for (const course of plan.courses) {
       const r = reg[course.code];
@@ -249,8 +275,8 @@
       }
     }
     st.syncedAt = Date.now();
-    if (changed) {
-      log(`Synced ${changed} course${changed > 1 ? "s" : ""} from View / Modify`, "ok");
+    if (changed || added) {
+      if (changed) log(`Synced ${changed} course${changed > 1 ? "s" : ""} from View / Modify`, "ok");
       Object.keys(reg).forEach((code) => delete W.bad[code]);
       await guard(() => F.savePlan(plan));
     }
