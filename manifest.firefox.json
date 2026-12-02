@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "FFCS Sniper",
-  "short_name": "FFCS Sniper",
-  "version": "1.6.0",
-  "description": "Rank your teachers for VIT FFCS, grab them the moment registration opens, and watch for free seats all through add/drop.",
+  "name": "FFCS Add/Drop",
+  "short_name": "FFCS Add/Drop",
+  "version": "2.0.0",
+  "description": "Watch for better teachers during VIT add/drop and move you there without losing your seat.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -54,9 +54,6 @@
       ],
       "js": [
         "data/catalog.js",
-        "data/ratings.js",
-        "data/ratings-vitfac.js",
-        "data/notes.js",
         "lib/rank.js"
       ],
       "run_at": "document_idle"
@@ -119,7 +116,7 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "ffcs-sniper@local",
+      "id": "ffcs-adddrop@local",
       "strict_min_version": "128.0"
     }
   }

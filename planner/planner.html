@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FFCS Sniper · Planner</title>
+  <title>FFCS Add/Drop · Planner</title>
   <link rel="stylesheet" href="../lib/theme.css">
   <link rel="stylesheet" href="planner.css">
 </head>
@@ -40,17 +40,11 @@
           <button data-half="morning" title="Theory 8:00–13:25">AM</button>
           <button data-half="evening" title="Theory 14:00–19:25">PM</button>
         </div>
-        <div class="seg pref" id="teacherPref" title="What a good teacher means when ranking. Hover a rating chip to see why a teacher scores what they do.">
-          <button data-pref="lenient" title="Generous marks and DAs, chill, and not a topper-heavy class (a high class average costs you under relative grading). Uses vitfac tags, VITRATE marks and what the WhatsApp groups said.">Lenient</button>
-          <button data-pref="balanced" title="Teaching, marks and attendance together">Balanced</button>
-          <button data-pref="teaching" title="Learn the most: lectures and teaching first">Teaching</button>
-        </div>
         <button class="btn small" id="scanBtn" title="Fetch every course VTOP offers you from the open registration tab, all at once (seats, teachers). Shift-click: only your planned courses.">Scan VTOP</button>
-        <button class="btn small primary" id="buildBtn" title="Best-rated teachers with seats, no clashes, for all your courses">Build timetable</button>
+        <button class="btn small primary" id="buildBtn" title="Your teachers with seats, no clashes, for all your courses">Build timetable</button>
       </div>
       <div class="tgroup plain" aria-label="Check">
         <button class="btn small" id="readyBtn" title="Checklist for registration day: what's set, what's missing, one-click fixes">Ready? <b class="ready-count" id="readyCount" hidden></b></button>
-        <button class="btn small" id="reviewsBtn" title="Add what people told you about a teacher: paste messages or screenshots, say if they're chill or strict and how high the class average is. Ranking uses it right away.">Reviews <b class="ready-count" id="reviewsCount" hidden></b></button>
       </div>
       <details class="menu" id="moreMenu">
         <summary class="btn small ghost" title="How to use, Settings, Import, Export">More ▾</summary>
@@ -151,7 +145,6 @@
         <label class="set"><span><b>Look inside courses you hold</b><small>VTOP hides the seats of a course once you're registered in it, so better teachers there can't be seen. With this on, every so often it drops such a course, looks, and at once registers the best open class (your old one if nothing better). Only when your class had enough free seats to be sure of getting it back. If VTOP asks for an e-mail OTP to drop, you'll be alerted to type it.</small></span><input type="checkbox" name="peekDrop"></label>
         <label class="set"><span><b>Look every</b><small>How often each course you hold (with a better teacher ranked above yours) gets such a look.</small></span><span class="num"><input type="number" name="peekMins" min="1" max="240" step="1"><i>min</i></span></label>
         <label class="set"><span><b>Only if your class had</b><small>Free seats your own class must have had when last seen. Twice this if it hasn't been seen for 30 minutes.</small></span><span class="num"><input type="number" name="peekMargin" min="1" max="60" step="1"><i>seats</i></span></label>
-        <label class="set"><span><b>Add better teachers automatically</b><small>When VTOP shows a teacher (including ones missing from the PDF) who rates better than some of your picks, rank them in above those picks. Never one you removed, one in the other theory half, or one that clashes with what you hold.</small></span><input type="checkbox" name="autoAddBetter"></label>
         <label class="set"><span><b>Only swap for at least</b><small>How many ranks better a class must be before it is worth dropping yours. 1 = any better teacher.</small></span><span class="num"><input type="number" name="swapMinGain" min="1" max="10" step="1"><i>ranks</i></span></label>
         <label class="set"><span><b>Never take a clashing class</b><small>Skip any open class that clashes with something you hold in another course.</small></span><input type="checkbox" name="skipClashes"></label>
         <div class="set two"><span><b>Active hours</b><small>Only watch between these times (leave both empty to watch all day and night).</small></span><span class="range"><input type="time" name="watchFrom"><i>to</i><input type="time" name="watchUntil"></span></div>
@@ -161,7 +154,6 @@
       </section>
 
       <section class="tab" data-pane="reg" hidden>
-        <label class="set"><span><b>Teachers you want</b><small>How Build timetable, Auto-rank and the seat watch rate teachers. Lenient: generous marks and DAs, chill, not a topper-heavy class; every high-average teacher ranks below every average or chill one (vitfac tags such as “Basically free DA marks” and “High Class Average”, VITRATE marks, and what the WhatsApp groups said). Same as the switch in the top bar.</small></span><select name="teacherPref"><option value="lenient">Lenient, not a topper class</option><option value="balanced">Balanced</option><option value="teaching">Best teaching</option></select></label>
         <label class="set"><span><b>Theory time</b><small>Morning theory is 8:00–13:25 (labs then fall in the afternoon); evening theory is 14:00–19:25. Auto-rank and Build timetable put this half first.</small></span><select name="theoryTime"><option value="any">Any time</option><option value="morning">Morning</option><option value="evening">Evening</option></select></label>
         <label class="set"><span><b>Only that half</b><small>Never take a theory class in the other half: not in Build timetable or Auto-rank, and the sniper on VTOP never registers one. A course with nothing in your half is left out, and you're alerted at once if a course ever ends up registered in the other half.</small></span><input type="checkbox" name="theoryStrict"></label>
         <label class="set"><span><b>Only my programme's classes</b><small>Build timetable and Auto-rank use only the sections on your programme sheet, plus anything VTOP has shown you. The offered list also has other programmes' sections of the same course, which VTOP doesn't show you (in the mock, 25BCE saw only B1/B2 for Computer Networks).</small></span><input type="checkbox" name="progOnly"></label>
@@ -242,7 +234,6 @@
       </div>
       <nav class="tabs" role="tablist" id="guideTabs">
         <button type="button" class="on" data-guide-tab="quickstart">Quick start</button>
-        <button type="button" data-guide-tab="ranking">Teachers &amp; ratings</button>
         <button type="button" data-guide-tab="regday">Registration day</button>
         <button type="button" data-guide-tab="watch">Seat watch</button>
         <button type="button" data-guide-tab="trouble">If something's off</button>
@@ -252,34 +243,11 @@
       <section class="tab guide-content" data-guide-pane="quickstart">
         <ol class="guide-steps">
           <li><b>Switch on your courses.</b> The left column lists your programme's courses. Toggle on the ones you're taking; ☆ makes a course a priority (it keeps its best teacher in a clash and registers first). Drag to set the registration order.</li>
-          <li><b>Pick when you want theory</b> with <b>AM / PM</b> in the top bar, and what a good teacher means with <b>Lenient / Balanced / Teaching</b>.</li>
+          <li><b>Pick when you want theory</b> with <b>AM / PM</b> in the top bar.</li>
           <li><b>Press Build timetable.</b> Every switched-on course gets every teacher ranked, best first, with no clashes. Click a course to adjust: hover a teacher and press <kbd>1</kbd>–<kbd>9</kbd>, or drag.</li>
-          <li><b>Press Ready?</b> It checks everything for registration day (start time, mode, old mock data, courses without picks, avoided teachers) and fixes most of it in one click.</li>
+          <li><b>Press Ready?</b> It checks everything for registration day (start time, mode, old mock data, courses without picks) and fixes most of it in one click.</li>
           <li><b>Before your slot:</b> keep the browser open and the laptop plugged in with the lid open (FFCS Sniper keeps it from sleeping). At the reminder the registration tab opens: log in, or let it log in by itself with <b>Settings → Schedule → Remember my VTOP login</b>. At the start second the sniper arms itself and registers.</li>
         </ol>
-        <div class="guide-new"><b>New in 1.6</b>
-          <ul>
-            <li><b>Precise reviews</b>: marking scale, class average (and the quoted number), teaching stars, attendance, DA and paper difficulty, tags, grade, who said it. All of it changes the ranking.</li>
-            <li><b>Import WhatsApp chat</b> (in Reviews): finds what people said about each teacher and lets you keep what's right. <b>Share reviews</b> with friends and add theirs.</li>
-            <li><b>Compare</b> a course's teachers side by side, with <b>seat history</b> graphs from the seat watch.</li>
-            <li><b>Build timetable</b> shows credits: per course, running total, min / cap marks, hours per day, and <b>what if</b> you dropped a course.</li>
-            <li><b>Hands-free login</b>, <b>phone alerts</b> (ntfy), <b>maximum credits</b>, <b>keep awake</b>, <b>record VTOP pages</b> (Settings).</li>
-            <li>Shortcuts: <kbd>/</kbd> search · <kbd>B</kbd> build · <kbd>R</kbd> ready · <kbd>V</kbd> reviews · <kbd>C</kbd> compare · <kbd>J</kbd>/<kbd>K</kbd> courses · <kbd>?</kbd> guide.</li>
-          </ul>
-        </div>
-      </section>
-
-      <section class="tab guide-content" data-guide-pane="ranking" hidden>
-        <p><b>The chip next to each teacher</b> is the score used for ranking (out of 5) under your preference, then W% and the review count. Hover it for the full story: vitfac tags with how many students chose each one, VITRATE stars, and what was said in the WhatsApp groups (💬 with how many people said it; one person alone counts half).</p>
-        <p><b>Teacher profiles:</b> click any teacher's name (in the class list, your picks, the timetable legend or the Build result), or a coloured class in the timetable grid. You get their photo, every class they teach this semester with seats, all vitfac tags and scores, VITRATE stars, what the WhatsApp groups said, your own reviews, and buttons to search Google, Reddit, their VIT profile and Google Scholar. The ＋ on a timetable class or next to a rating adds a review straight away.</p>
-        <p><b>Your own reviews:</b> press <b>Reviews</b> in the top bar, or the small <b>＋</b> next to any teacher's rating. Pick the teacher, set the marking scale (very strict → very lenient), class average (low → topper class, and the number if someone quoted it), teaching stars, attendance, DA and paper difficulty, tags like “Free DA marks” or “No partial marks”, the grade they got and who said it; paste the chat messages, paste (Ctrl+V) or drop screenshots. Set how many different people said it: one person counts half, two or more count in full, and “I had this teacher myself” counts as two. Ranking changes straight away; press <b>Re-rank and rebuild timetable</b> to reorder your picks. Teachers with your reviews show ✍ instead of 💬. Every saved review has <b>Edit</b> (loads it back into the form; Update saves it in place) and <b>Delete</b>.</p>
-        <ul class="guide-list">
-          <li><span class="flag len">lenient</span> marks generously or is chill · <span class="flag strict-demo">strict</span> gatekeeps marks, mass-fails or grades with bias</li>
-          <li><span class="flag high">high avg</span> the class average runs high (a topper class: under relative grading that costs you) · <span class="flag avoid">avoid</span> the group said don't take · <span class="flag note">💬</span> a note from the group</li>
-          <li><b>Lenient</b> weighs DA marks, vibe, “Basically free DA marks” / “Actually wants you to pass”, and VITRATE marks, and pushes down “Gatekeeps internal marks”, “Mass fails”, “Biased grader” and “High Class Average”.</li>
-          <li>Teachers nobody reviewed count as neutral (3★): above badly rated ones, below well rated ones.</li>
-          <li>The group's notes live in <code>data/notes.js</code>, one line per teacher (by employee number). Edit it and reload the extension to add your own.</li>
-        </ul>
       </section>
 
       <section class="tab guide-content" data-guide-pane="regday" hidden>
@@ -323,8 +291,6 @@
           <div><kbd>/</kbd></div><div>Planner: search teachers of this course</div>
           <div><kbd>B</kbd></div><div>Planner: Build timetable</div>
           <div><kbd>R</kbd></div><div>Planner: Ready? checklist</div>
-          <div><kbd>V</kbd></div><div>Planner: your Reviews</div>
-          <div><kbd>C</kbd></div><div>Planner: compare this course's teachers</div>
           <div><kbd>J</kbd> <kbd>K</kbd></div><div>Planner: next / previous course</div>
           <div><kbd>?</kbd></div><div>Planner: this guide</div>
           <div><kbd>Alt</kbd><kbd>Shift</kbd><kbd>A</kbd></div><div>VTOP: arm / disarm</div>
@@ -355,116 +321,6 @@
     </form>
   </dialog>
 
-  <dialog id="reviewsDlg" class="reviews-dialog">
-    <form method="dialog">
-      <div class="set-head">
-        <h2>Your reviews</h2>
-        <span class="muted small">Add what people told you about a teacher. Ranking, Build timetable and the seat watch use it straight away, together with vitfac, VITRATE and the group notes.</span>
-        <button class="btn small ghost" value="close">Close</button>
-      </div>
-      <div class="rev-body">
-        <section class="rev-form" id="revForm">
-          <div class="rev-form-title"><b id="revFormTitle">New review</b><button type="button" class="btn small ghost" id="revCancelEdit" hidden>Cancel edit</button></div>
-          <label class="rev-field"><span>Teacher</span>
-            <input id="revTeacher" list="revTeachers" placeholder="Type a name or course code, e.g. Amit or BAMAT205" autocomplete="off">
-            <datalist id="revTeachers"></datalist>
-            <small class="muted" id="revTeacherInfo"></small>
-          </label>
-          <div class="rev-grid">
-            <div class="rev-field wide"><span>Marking <small class="muted">how they grade DAs, CATs, FAT</small></span>
-              <div class="seg scale" id="revLenient"><button type="button" data-v="-2">Very strict</button><button type="button" data-v="-1">Strict</button><button type="button" data-v="0">Fair</button><button type="button" data-v="1">Lenient</button><button type="button" data-v="2">Very lenient</button><button type="button" data-v="" class="on ns">Not said</button></div>
-            </div>
-            <div class="rev-field wide"><span>Class average <small class="muted">under relative grading a topper class costs you</small></span>
-              <div class="seg scale" id="revAvg"><button type="button" data-v="low">Low</button><button type="button" data-v="mid">Average</button><button type="button" data-v="high">High</button><button type="button" data-v="topper">Topper class</button><button type="button" data-v="" class="on ns">Not said</button></div>
-            </div>
-            <div class="rev-field"><span>Teaching</span>
-              <div class="stars" id="revTeach" role="radiogroup" aria-label="Teaching"><button type="button" data-v="1" aria-label="1 star">★</button><button type="button" data-v="2" aria-label="2 stars">★</button><button type="button" data-v="3" aria-label="3 stars">★</button><button type="button" data-v="4" aria-label="4 stars">★</button><button type="button" data-v="5" aria-label="5 stars">★</button><button type="button" class="clear" data-v="" title="Not said">✕</button></div>
-            </div>
-            <div class="rev-field"><span>Attendance</span>
-              <div class="seg mini3" id="revAttend"><button type="button" data-v="relaxed">Relaxed</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="strict">Strict</button></div>
-            </div>
-            <div class="rev-field"><span>DAs / assignments</span>
-              <div class="seg mini3" id="revDA"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Hard</button></div>
-            </div>
-            <div class="rev-field"><span>CAT / FAT papers</span>
-              <div class="seg mini3" id="revExams"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Hard</button></div>
-            </div>
-            <div class="rev-field wide"><span>Tags</span>
-              <div class="tagpick" id="revTags"></div>
-            </div>
-          </div>
-          <div class="rev-row">
-            <label class="rev-field"><span>For course</span><select id="revCourse"><option value="">Any course</option></select></label>
-            <label class="rev-field"><span>Grade they got</span><select id="revGrade"><option value="">–</option><option>S</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option></select></label>
-            <label class="rev-field small"><span>Class avg quoted</span><input id="revAvgNum" placeholder="e.g. 39.4/50" maxlength="20"></label>
-          </div>
-          <div class="rev-row">
-            <div class="rev-field"><span>Who says so</span>
-              <div class="seg mini3" id="revSource"><button type="button" data-v="me">I had them</button><button type="button" data-v="friend">A friend did</button><button type="button" data-v="senior">Senior</button><button type="button" data-v="group" class="on">Group chat</button><button type="button" data-v="other">Other</button></div>
-            </div>
-            <label class="rev-field small"><span>How many people</span><input type="number" id="revPeople" min="1" max="50" value="1"></label>
-            <label class="rev-check"><input type="checkbox" id="revAvoid"> Told to avoid</label>
-            <input type="checkbox" id="revMine" hidden>
-          </div>
-          <label class="rev-field"><span>Messages</span>
-            <textarea id="revText" rows="4" placeholder="Paste the chat messages here. You can also paste (Ctrl+V) or drop screenshots anywhere in this box."></textarea>
-          </label>
-          <div class="rev-imgs" id="revImgs"></div>
-          <div class="rev-actions">
-            <label class="btn small ghost">Add screenshots<input type="file" id="revFiles" accept="image/*" multiple hidden></label>
-            <span class="muted small" id="revHint">One person's word counts half. Two or more who agree count in full.</span>
-            <button type="button" class="btn primary" id="revSave">Save review</button>
-          </div>
-        </section>
-        <section class="rev-list">
-          <div class="rev-list-head"><b>Saved</b><span class="muted small" id="revListMeta"></span></div>
-          <div id="revList"></div>
-        </section>
-      </div>
-      <div class="dialog-actions">
-        <label class="btn ghost" title="Read a WhatsApp chat export (.zip or .txt): finds what people said about teachers, you pick what to keep">Import WhatsApp chat<input type="file" id="waFile" accept=".zip,.txt,application/zip,text/plain" hidden></label>
-        <button type="button" class="btn ghost" id="revExport" title="Save your reviews (with screenshots) to a file you can send to friends">Share reviews</button>
-        <label class="btn ghost" title="Add reviews a friend shared with you">Add a friend's reviews<input type="file" id="revImport" accept=".json,application/json" hidden></label>
-        <span class="muted small rev-rebuild-hint" id="revRebuildHint" hidden>Your picks were ranked before these reviews.</span>
-        <button type="button" class="btn" id="revRebuild" title="Re-rank every course with your reviews and rebuild the timetable">Re-rank and rebuild timetable</button>
-        <button class="btn primary" value="close">Done</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog id="waDlg" class="wa-dialog">
-    <form method="dialog">
-      <div class="set-head"><h2>From the WhatsApp chat</h2><span class="muted small" id="waMeta"></span><button class="btn small ghost" value="close">Close</button></div>
-      <div class="wa-tools">
-        <label class="rev-check"><input type="checkbox" id="waAll"> Teachers of every course (not just your plan)</label>
-        <label class="rev-check"><input type="checkbox" id="waOpinion" checked> Only where someone gave an opinion</label>
-        <span class="muted small">Ticked ones become reviews. Check the guesses: the messages are below each teacher. Senders aren't stored, only how many different people spoke.</span>
-      </div>
-      <div class="wa-list" id="waList"></div>
-      <div class="dialog-actions">
-        <span class="muted small" id="waCount"></span>
-        <button type="button" class="btn primary" id="waAdd">Add ticked as reviews</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog id="cmpDlg" class="cmp-dialog">
-    <form method="dialog">
-      <div class="set-head"><h2>Compare teachers</h2><span class="muted small" id="cmpTitle"></span><button class="btn small ghost" value="close">Close</button></div>
-      <div class="cmp-chips" id="cmpChips"></div>
-      <div class="cmp-wrap" id="cmpTable"></div>
-    </form>
-  </dialog>
-  <dialog id="facDlg" class="fac-dialog">
-    <form method="dialog">
-      <div class="fac-head" id="facHead"></div>
-      <div class="fac-body" id="facBody"></div>
-      <div class="dialog-actions">
-        <span class="muted small fac-foot" id="facFoot"></span>
-        <button type="button" class="btn" id="facReview">＋ Add a review</button>
-        <button class="btn primary" value="close">Close</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog class="lightbox" id="lightbox"><img id="lightboxImg" alt="screenshot"></dialog>
 
   <div class="scanbar" id="scanBar" hidden><span id="scanText"></span><span class="bar"><i id="scanFill"></i></span></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -472,11 +328,7 @@
   <script src="../lib/core.js"></script>
   <script src="../data/catalog.js"></script>
   <script src="../data/programme.js"></script>
-  <script src="../data/ratings.js"></script>
-  <script src="../data/ratings-vitfac.js"></script>
-  <script src="../data/notes.js"></script>
   <script src="../lib/rank.js"></script>
-  <script src="../lib/whatsapp.js"></script>
   <script src="planner.js"></script>
 </body>
 </html>

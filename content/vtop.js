@@ -1106,7 +1106,6 @@
       if (Date.now() - (st.snapAt || 0) > 2000) {
         st.snapAt = Date.now();
         snapshot(course.code, cands, titleNear(document.body.innerText, course.code));
-        autoAdd(course);
       }
       actOnCoursePage(false);
       if (S.pageMarks) mark(st.picks);
@@ -2102,7 +2101,6 @@
     let ev = bestOpen(course, evals, rankLimit(course));
     if (!ev && !holds(course) && rescueNeeded() && rescueExtend(course)) ev = bestOpen(course, evaluate(course, cands), Infinity);
     W.info[code].canTake = !!ev;
-    autoAdd(course);
     if (!collect) render();
     if (!ev) {
       clashSwap(course, evals);
@@ -2492,52 +2490,6 @@
     return rawByCode.m.get(code) || [];
   };
 
-  /**
-   * VTOP shows a teacher (often one missing from the PDF) who rates better than some of your picks: rank them
-   * in by score, above the picks they beat. Never one you removed, one in the other theory half, or one that
-   * clashes with what you hold (for a ★ course, only other ★ courses count).
-   */
-  function autoAdd(course) {
-    const RK = R();
-    const RAW = globalThis.FFCS_CATALOG;
-    if (!S.autoAddBetter || !RK || !RAW || !course.enabled || !course.choices.length || course.choices.length >= 80) return;
-    const code = course.code;
-    const snap = seatSnapshot[code];
-    if (!snap || !snap.rows.length) return;
-    autoAdd.seen = autoAdd.seen || {};
-    if (autoAdd.seen[code] === snap.at) return;
-    autoAdd.seen[code] = snap.at;
-    const c = RK.liveCatalog({ titles: RAW.titles, classes: rawByCode(code) }, { [code]: snap }, {}).catalog.get(code);
-    if (!c) return;
-    const shown = (p) => snap.rows.some((r) => r.ids.includes(p.classId) || (r.slots.some((x) => F.sameSlot(x, p.slot)) && F.facultyMatches(p.faculty, r.fac)));
-    const score = (o) => RK.optionScore({ theory: o.theory && { ...o.theory, code }, lab: o.lab && { ...o.lab, code } });
-    const taken = takenCells(course);
-    const have = new Set(course.choices.map((x) => x.id));
-    const haveTheory = new Set(course.choices.map((x) => x.theory && x.theory.classId).filter(Boolean));
-    const gone = new Set(course.removed || []);
-    const needLab = c.theory.length > 0 && c.lab.length > 0; // embedded course: a theory without its lab can't be registered
-    const floor = Math.min(...course.choices.map(score));
-    const seenTheory = new Set();
-    const add = F.optionsFor(c)
-      .filter((o) => !have.has(o.id) && !gone.has(o.id) && (!o.theory || !haveTheory.has(o.theory.classId)))
-      .filter((o) => (needLab ? o.theory && o.lab : true) && shown(o.theory || o.lab))
-      .filter((o) => !choiceOffHalf(o) && !F.cellsOf(F.choiceSlots(o)).some((cell) => taken.has(String(cell))))
-      .filter((o) => !o.theory || (!seenTheory.has(o.theory.classId) && seenTheory.add(o.theory.classId))) // one lab per theory: its usual pairing
-      .map((o) => ({ o, s: score(o) }))
-      .filter((x) => x.s > floor + 0.05)
-      .sort((a, b) => b.s - a.s)
-      .slice(0, Math.min(6, 80 - course.choices.length));
-    if (!add.length) return;
-    const part = (p) => p && { classId: p.classId, slot: p.slot, faculty: p.faculty, erp: p.erp };
-    for (const { o, s } of add) {
-      let at = course.choices.findIndex((x) => score(x) < s);
-      if (at < 0) at = course.choices.length;
-      course.choices.splice(at, 0, { id: o.id, theory: part(o.theory), lab: part(o.lab), auto: true });
-      log(`${code}: ${(o.theory || o.lab).faculty} (${s.toFixed(2)}★) is on VTOP and rates better — ranked #${at + 1}`, "ok");
-    }
-    guard(() => F.savePlan(plan));
-  }
-
   /* ------------------------------------------------------------ scan everything */
 
   /**
@@ -2723,7 +2675,6 @@
       // A planned course with a better open class than yours: the scan is as good as a watch check.
       const ev = watchOn() && bestOpen(course, evals, rankLimit(course));
       if (ev) st.scanHits.push([course, ev]);
-      autoAdd(course);
     } else snapshot(job.code, cands, titleNear(pageText, job.code));
     if (job.probe.derived && !W.probes[job.code]) W.probes[job.code] = { ...job.probe, derived: undefined, at: Date.now() };
     return true;

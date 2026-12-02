@@ -19,7 +19,6 @@
   };
 
   let plan = await F.getPlan();
-  R.setPref(plan.settings.teacherPref);
   const stored = await api.storage.local.get(["seats", "liveCourses"]);
   let seats = stored.seats || {};
   let liveCourses = stored.liveCourses || {};
@@ -123,45 +122,11 @@
     return `<span class="seat ${s.n <= 5 ? "low" : ""}" title="Seats left when last checked">${s.n}</span>`;
   }
 
-  /* ---------------- teacher ratings (VITRATE) ---------------- */
+  /* ---------------- teacher ratings: removed in the add/drop build ---------------- */
 
-  const RATINGS = globalThis.FFCS_RATINGS || null; // VITRATE
-  const VITFAC = globalThis.FFCS_RATINGS_VITFAC || null; // vitfac.pages.dev (also what amazecc.com shows)
-  const HAVE_RATINGS = !!(RATINGS || VITFAC);
-  const scoreOf = R.scoreOf;
-
-  const NOTES = globalThis.FFCS_NOTES || null; // what students said in the WhatsApp groups (data/notes.js)
-
-  /** Rating chip: the score used for ranking under your teacher preference, plus lenient / high-average / avoid flags. */
-  function rateTag(fac, code, erp, noAdd) {
-    if (!HAVE_RATINGS && !NOTES) return "";
-    const s = scoreOf(fac, code, erp);
-    const f = (v) => (v == null ? "–" : Number(v).toFixed(1));
-    const lines = [];
-    if (s.b && s.b.n) {
-      lines.push(`vitfac · ${s.b.n} reviews · ${s.b.wPct}% W (${s.b.wins}W/${s.b.losses}L)`, `Lecture ${f(s.b.lecture)} · DA ${f(s.b.da)} · Vibe ${f(s.b.vibe)}`);
-      if (s.b.tags && Object.keys(s.b.tags).length) lines.push(Object.entries(s.b.tags).map(([t, k]) => `${t} ×${k}`).join(" · "));
-      else {
-        if (s.b.green && s.b.green.length) lines.push(`+ ${s.b.green.join(", ")}`);
-        if (s.b.red && s.b.red.length) lines.push(`− ${s.b.red.join(", ")}`);
-      }
-    }
-    if (s.a && s.a.n) lines.push(`VITRATE · ${s.a.n} ratings · Teaching ${f(s.a.teach)} · Marks ${f(s.a.marks)} · Attendance ${f(s.a.att)}`);
-    const who = (n) => (n == null ? "" : n >= 2 ? ` (${n} people)` : " (only one person: counted at half weight)");
-    if (s.note) lines.push(`${s.note.mine ? "WhatsApp groups + your reviews" : "WhatsApp groups"}${who(s.note.people)}: ${s.note.says.map((x) => `“${x}”`).join(" ")}`);
-    if (!s.n && !s.note) lines.push("No reviews anywhere. Counted as neutral (3★): above badly rated teachers.");
-    lines.push(`Score used for ranking (${R.PREFS[s.pref]}): ${s.adj.toFixed(2)} / 5`);
-    const win = s.b && s.b.n && s.b.wPct != null ? `<b>${s.b.wPct}%W</b>` : "";
-    const flags = [
-      s.flags.avoid ? `<span class="flag avoid" title="Students in the group said not to take this teacher">avoid</span>` : "",
-      s.flags.highAvg ? `<span class="flag high" title="Reviewers say the class average runs high (topper-heavy class): costs you under relative grading">high avg</span>` : "",
-      s.flags.lenient && !s.flags.avoid ? `<span class="flag len" title="Reviewers say this teacher marks generously / is chill">lenient</span>` : "",
-      s.flags.harsh && !s.flags.avoid ? `<span class="flag harsh" title="Reviewers say this teacher gatekeeps marks, mass-fails or grades with bias">strict</span>` : "",
-      s.note ? `<span class="flag note${s.flags.oneSays ? " one" : ""}" title="${esc(`${s.note.mine ? "WhatsApp groups + your reviews" : "WhatsApp groups"}${who(s.note.people)}:\n` + s.note.says.join("\n"))}">${s.note.mine ? "✍" : "💬"}${s.note.people ? `<i>${s.note.people}</i>` : ""}</span>` : "",
-    ].join("");
-    const star = s.n || s.note ? `★ ${s.adj.toFixed(1)}${win}<i>${s.n || ""}</i>` : "no reviews";
-    const add = !noAdd && erp && !/^NEW-/.test(String(erp)) ? `<button type="button" class="addrev" data-erp="${esc(erp)}" title="Add a review of ${esc(fac)}: paste messages or screenshots">＋</button>` : "";
-    return `<span class="rate ${s.tier}${s.n || s.note ? "" : " none"}" title="${esc(lines.join("\n"))}">${star}</span>${flags}${add}`;
+  const scoreOf = R.scoreOf; // neutral for everyone: order comes from your own ranking
+  function rateTag() {
+    return "";
   }
 
   const optionScore = R.optionScore;
@@ -442,7 +407,7 @@
     }
     await save();
     renderAll();
-    if (ranked) toast(`${course.code}: ranked ${ranked} teachers for you (best rated first). Adjust them on the right.`);
+    if (ranked) toast(`${course.code}: ranked ${ranked} teachers for you (timetable order). Adjust them on the right.`);
     else if (t.checked && !optionsOf(course.code).length) toast(`${course.code}: no classes known yet. Scan VTOP to load its teachers.`);
   });
 
@@ -594,8 +559,7 @@
         ${snap ? `<span class="fact live" title="Seat counts from the VTOP seat watch">seats ${ago(snap.at)} ago</span>` : ""}
         <label class="fact catsel" title="The category VTOP registers it under decides which credit basket it counts in. If VTOP refuses it there, the sniper tries the other categories it's listed in.">Register under <select id="catSel"><option value="">${catOf(course.code) ? `Where VTOP listed it (${esc(CAT_NAMES[catOf(course.code)] || catOf(course.code))})` : "Where VTOP lists it"}</option>${[...new Set([...catsOf(course.code), ...Object.keys(CAT_NAMES)])].map((k) => `<option value="${esc(k)}" ${course.cat === k ? "selected" : ""}>${esc(CAT_NAMES[k] || k)}${catsOf(course.code).includes(k) ? " ✓ listed" : ""}</option>`).join("")}</select></label>
         ${plan.settings.theoryStrict && plan.settings.theoryTime !== "any" ? `<label class="check fact" title="Let this course's theory be in the ${plan.settings.theoryTime === "evening" ? "morning" : "evening"} too, despite “${plan.settings.theoryTime} only” (e.g. a re-take that's only offered then). Only for this course: every other course stays ${plan.settings.theoryTime} only."><input type="checkbox" id="anyHalf" ${course.anyHalf ? "checked" : ""}> any time of day</label>` : ""}
-        <button class="btn small ghost" id="compareBtn" title="Teachers of this course side by side: scores, tags, what people said, seats over time">Compare</button>
-        <button class="btn small ghost" id="autoRank" title="Rank every teacher that fits your timetable: best rated first (no reviews counts as neutral, above bad ones)">Auto-rank</button>
+        <button class="btn small ghost" id="autoRank" title="Rank every teacher that fits your timetable, in timetable order">Auto-rank</button>
       </div>`;
 
     $("progOnlyWrap").hidden = !prog;
@@ -691,7 +655,6 @@
   });
 
   $("courseHead").addEventListener("click", (e) => {
-    if (e.target.closest("#compareBtn") && currentCourse()) openCompare(currentCourse().code);
   });
 
   // Auto-rank the selected course: everything that fits around your other courses, best rated first.
@@ -903,8 +866,7 @@
       : "";
     $("resultNote").textContent =
       `No clashes. "Teacher you get now" is your best-ranked class with seats${scanned ? "" : " (seat counts unknown: press Scan VTOP for live seats)"}. ` +
-      `"Watching for" lists better-rated teachers ranked above it: with Seat watch + swaps on, the sniper moves you up when one frees a seat. ` +
-      [VITFAC && `${VITFAC.source}, ${VITFAC.fetched}`, RATINGS && `${RATINGS.source}, ${RATINGS.fetched}`].filter(Boolean).map((x) => `Ratings: ${x}.`).join(" ");
+      `"Watching for" lists teachers ranked above it: with Seat watch + swaps on, the sniper moves you up when one frees a seat.`;
     $("resultDlg").showModal();
   }
 
@@ -1188,7 +1150,7 @@
         const style = busy ? ` style="background:${courseColor(code)}"` : "";
         const label = busy ? orderOf(code) : theory;
         const who = busy && slotTeacher(code);
-        cells.push(`<span class="c ${busy ? "busy" : ""} ${preview.has(key) ? "preview" : ""}"${style}${who ? ` data-slotcode="${esc(code)}"` : ""} title="${theory}${theory ? " / " : ""}${lab}${code ? ` — ${code}` : ""}${who ? `\n${who.faculty}\nClick: teacher profile, reviews and search` : ""}"><span>${label}</span><span class="lb">${lab}</span>${who ? `<button type="button" class="addrev slot" data-erp="${esc(who.erp)}" title="Add a review of ${esc(who.faculty)}">＋</button>` : ""}</span>`);
+        cells.push(`<span class="c ${busy ? "busy" : ""} ${preview.has(key) ? "preview" : ""}"${style}${who ? ` data-slotcode="${esc(code)}"` : ""} title="${theory}${theory ? " / " : ""}${lab}${code ? ` — ${code}` : ""}${who ? `\n${who.faculty}` : ""}"><span>${label}</span><span class="lb">${lab}</span>${who ? `<button type="button" class="addrev slot" data-erp="${esc(who.erp)}" title="Add a review of ${esc(who.faculty)}">＋</button>` : ""}</span>`);
       }
     });
     $("tt").innerHTML = cells.join("");
@@ -1211,20 +1173,9 @@
     $("armedLabel").classList.toggle("on", s.armed);
     for (const b of document.querySelectorAll("#mode button")) b.classList.toggle("on", b.dataset.mode === s.mode);
     $("watch").checked = !!s.watch;
-    for (const b of document.querySelectorAll("#teacherPref button")) b.classList.toggle("on", b.dataset.pref === (s.teacherPref || "lenient"));
     renderHalf();
     renderReadyCount();
   }
-
-  $("teacherPref").addEventListener("click", async (e) => {
-    const b = e.target.closest("button");
-    if (!b || b.dataset.pref === plan.settings.teacherPref) return;
-    plan.settings.teacherPref = b.dataset.pref;
-    R.setPref(b.dataset.pref);
-    await save();
-    renderAll();
-    toast(`Rating teachers as “${R.PREFS[b.dataset.pref]}”. Press Build timetable to re-rank every course with it.`);
-  });
 
   $("watch").addEventListener("change", async (e) => {
     plan.settings.watch = e.target.checked;
@@ -1258,7 +1209,7 @@
   const DEPENDS = {
     watchGap: "watch", rescanMins: "watch", priorityEmpty: "watch", allowSwap: "watch", skipClashes: "watch", watchFrom: "watch", watchUntil: "watch",
     blindRetry: "watch", grabTimeout: "watch", backoffMax: "watch", swapMinGain: "allowSwap",
-    peekDrop: "allowSwap", peekMins: "peekDrop", peekMargin: "peekDrop", autoAddBetter: "watch",
+    peekDrop: "allowSwap", peekMins: "peekDrop", peekMargin: "peekDrop",
     retrySeconds: "retryWhenClosed", startMode: "startAt", startWatch: "startAt", remindMins: "startAt", soundVolume: "sound", notifyGrab: "notify", notifyOpen: "notify", notifySession: "notify",
   };
 
@@ -1390,7 +1341,6 @@
     if (!el.name || !(el.name in F.DEFAULT_SETTINGS)) return;
     plan.settings[el.name] = readSetting(el);
     if (el.type === "number") el.value = plan.settings[el.name];
-    if (el.name === "teacherPref") R.setPref(plan.settings.teacherPref);
     dimSettings();
     await save();
     renderTop();
@@ -1455,8 +1405,7 @@
   });
 
   $("exportBtn").addEventListener("click", () => {
-    // Your reviews go along (text and choices; screenshots stay on this computer).
-    const blob = new Blob([JSON.stringify({ ...plan, settings: { ...plan.settings, armed: false }, ...(reviewCount() ? { myReviews } : {}) }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ ...plan, settings: { ...plan.settings, armed: false } }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `ffcs-sniper-plan-${new Date().toISOString().slice(0, 10)}.json`;
@@ -1490,28 +1439,11 @@
       plan.courses = data.courses;
       plan.status = data.status || {};
       plan.settings = { ...plan.settings, ...(data.settings || {}), armed: false };
-      R.setPref(plan.settings.teacherPref);
       ui.selected = plan.courses[0] ? plan.courses[0].code : null;
-      let gotReviews = 0;
-      if (data.myReviews && typeof data.myReviews === "object") {
-        // Add the file's reviews to yours (same review twice is kept once).
-        const next = { ...myReviews };
-        for (const [erp, r] of Object.entries(data.myReviews)) {
-          if (!r || !Array.isArray(r.entries)) continue;
-          const have = next[erp] || { name: r.name, codes: r.codes || [], entries: [] };
-          const ids = new Set(have.entries.map((e) => e.id));
-          const add = r.entries.filter((e) => e && !ids.has(e.id)).map((e) => ({ ...e, imgs: [] }));
-          gotReviews += add.length;
-          next[erp] = { ...have, entries: [...have.entries, ...add] };
-        }
-        myReviews = next;
-        await api.storage.local.set({ myReviews });
-        R.setMyReviews(myReviews);
-      }
       // A fresh plan must not inherit the mock registration's learned requests, seat counts or login page.
       const m = await mockLeftovers();
       if (m.any) await clearLeftovers();
-      return `Plan imported — ${plan.courses.length} courses${gotReviews ? `, ${gotReviews} reviews added` : ""}${m.any ? ", mock-registration leftovers cleared" : ""}. Press Ready? to check everything.`;
+      return `Plan imported — ${plan.courses.length} courses${m.any ? ", mock-registration leftovers cleared" : ""}. Press Ready? to check everything.`;
     }
     const tables = [];
     const collect = (x) => {
@@ -1661,7 +1593,7 @@
 
   /* ---------------- ready check ---------------- */
 
-  const REG_URL = "https://vtopregcc.vit.ac.in/LiveRegistration/"; // from VIT's notice for WinSem 2026-27
+  const REG_URL = "https://vtopregcc.vit.ac.in/AddDrop/"; // add/drop, 1–4 Dec 2026
   const catalogDay = F.whenOf(RAW.generated ? `${RAW.generated}T00:00` : "") || 0;
   const when = (t) => new Date(t).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
@@ -1669,12 +1601,12 @@
   async function mockLeftovers() {
     const got = await api.storage.local.get(["probes", "lastVtopUrl", "seats"]);
     const probes = Object.values(got.probes || {});
-    const mockProbes = probes.filter((x) => /MockRegistration/i.test(JSON.stringify(x))).length;
+    const mockProbes = probes.filter((x) => /MockRegistration|LiveRegistration|RegistrationNew/i.test(JSON.stringify(x))).length; // requests learned on an older page
     const oldStatus = Object.entries(plan.status).filter(([, v]) => v && v.at && v.at < catalogDay).map(([k]) => k);
     const seatSnaps = Object.values(got.seats || {});
     const oldSeats = seatSnaps.length && seatSnaps.every((x) => !x.at || x.at < catalogDay) ? seatSnaps.length : 0;
-    // The mock's login, or "/RegistrationNew/" (a guess passed around; the live page is /LiveRegistration/)
-    const mockUrl = /MockRegistration|RegistrationNew/i.test(got.lastVtopUrl || "");
+    // Any older registration page (mock, FFCS registration): add/drop lives at /AddDrop/
+    const mockUrl = /MockRegistration|RegistrationNew|LiveRegistration/i.test(got.lastVtopUrl || "");
     return { mockProbes, oldStatus, oldSeats, mockUrl, any: !!(mockProbes || oldStatus.length || oldSeats || mockUrl) };
   }
 
@@ -1782,7 +1714,7 @@
         m.oldStatus.length && `${m.oldStatus.length} course${m.oldStatus.length > 1 ? "s" : ""} marked registered before this offered list (${m.oldStatus.join(", ")}): it would think you already hold them`,
         m.mockProbes && `${m.mockProbes} learned request${m.mockProbes > 1 ? "s" : ""} pointing at the mock site`,
         m.oldSeats && `seat counts from the mock (they'd make open classes look full)`,
-        m.mockUrl && `the 17:00 reminder would open an old address (the mock, or /RegistrationNew/) instead of the live page /LiveRegistration/`,
+        m.mockUrl && `the reminder would open an old registration address instead of the add/drop page /AddDrop/`,
       ].filter(Boolean);
       out.push({ level: "bad", html: `<b>Leftovers from the mock registration:</b> ${bits.join("; ")}. Your picks and settings stay.`, fix: { label: "Clear mock leftovers", run: clearLeftovers } });
     }
@@ -1808,29 +1740,14 @@
       }
     }
     if (clashes.size) out.push({ level: "warn", html: `Your planned classes clash: ${[...clashes].map(esc).join(", ")}. Only one of each pair can be registered.`, fix: build });
-    const avoided = [];
-    const topper = [];
-    for (const c of on) {
-      const x = c.choices[0];
-      if (!x) continue;
-      const m0 = x.theory || x.lab;
-      const sc = scoreOf(m0.faculty, c.code, m0.erp);
-      if (sc.flags.avoid) avoided.push(`${c.code}: ${m0.faculty}`);
-      else if (sc.flags.highAvg && plan.settings.teacherPref === "lenient") topper.push(`${c.code}: ${m0.faculty}`);
-    }
-    if (avoided.length) out.push({ level: "warn", html: `Your #1 is a teacher the group said to avoid: ${avoided.map(esc).join(", ")}.`, fix: build });
-    if (topper.length) out.push({ level: "info", html: `Your #1 has a high class average (topper class): ${topper.map(esc).join(", ")}. Fine if you chose them on purpose.` });
     const planned = on.filter((c) => c.choices.length);
     const plannedCredits = planned.reduce((n, c) => n + creditsOf(c), 0);
-    if (planned.length && !empty.length && !clashes.size && !avoided.length) out.push({ level: "ok", html: `<b>${planned.length} courses, ${plannedCredits} credits</b> planned, no clashes. Registration order: ${planned.map((c) => esc(c.code)).join(" → ")}.` });
+    if (planned.length && !empty.length && !clashes.size) out.push({ level: "ok", html: `<b>${planned.length} courses, ${plannedCredits} credits</b> planned, no clashes. Registration order: ${planned.map((c) => esc(c.code)).join(" → ")}.` });
     const capped = overCap(planned);
     if (capped.length) out.push({ level: "warn", html: `<b>${plannedCredits} credits planned, but your cap is ${s.maxCredits}.</b> VTOP will refuse the last course${capped.length > 1 ? "s" : ""} in your order: ${capped.map(esc).join(", ")}. Drag the ones you care about higher, or switch some off.` });
     if (s.minCredits && plannedCredits < s.minCredits) out.push({ level: "warn", html: `Minimum credits is ${s.minCredits} but your planned courses add up to ${plannedCredits}: it will switch on other courses from your list to reach it.` });
-    if (s.theoryTime === "any") out.push({ level: "info", html: `Theory time is <b>Any</b>: morning and evening classes are mixed by rating. Pick AM or PM in the top bar for a compact day.` });
+    if (s.theoryTime === "any") out.push({ level: "info", html: `Theory time is <b>Any</b>: morning and evening classes are mixed. Pick AM or PM in the top bar for a compact day.` });
 
-    // Ratings
-    const fetched = [VITFAC && `vitfac ${VITFAC.fetched}`, RATINGS && `VITRATE ${RATINGS.fetched}`].filter(Boolean).join(", ");
-    out.push({ level: "info", html: `Teachers rated as <b>${R.PREFS[plan.settings.teacherPref] || R.PREFS.lenient}</b> (${fetched || "no ratings"}${NOTES ? `, ${Object.keys(NOTES.notes).length} notes from the WhatsApp groups` : ""}).` });
     out.push({ level: "info", html: `On the day: keep the browser running, the laptop plugged in and awake, and use <b>one</b> VTOP tab.` });
     const rank = { bad: 0, warn: 1, ok: 2, info: 3 };
     return out.sort((a, b) => rank[a.level] - rank[b.level]);
@@ -1876,664 +1793,13 @@
     if (b) b.click();
   }
 
-  /* ---------------- your reviews ---------------- */
-
-  // { erp: { name, codes: [..], entries: [{ id, at, lenient, avg, avoid, people, mine, text, imgs: [imgId] }] } }.
-  // Screenshots live under their own keys ("revimg:<id>") so the VTOP page never loads them.
-  let myReviews = {};
-  const rv = { teacher: null, imgs: [], dirty: false, editing: null }; // editing: { erp, id } of the review in the form
-  const reviewCount = () => Object.values(myReviews).reduce((n, r) => n + ((r && r.entries) || []).length, 0);
-
-  /** Every teacher in the offered list, your planned courses' teachers first. */
-  function teacherIndex() {
-    const planned = new Set(plan.courses.filter((c) => c.enabled).map((c) => c.code));
-    const by = new Map();
-    for (const [code, c] of catalog) {
-      for (const cls of [...c.theory, ...c.lab]) {
-        if (!cls.erp || !cls.faculty) continue;
-        const t = by.get(cls.erp) || { erp: cls.erp, name: cls.faculty, codes: new Set(), mine: false };
-        t.codes.add(code);
-        if (planned.has(code)) t.mine = true;
-        by.set(cls.erp, t);
-      }
-    }
-    return [...by.values()].sort((a, b) => b.mine - a.mine || a.name.localeCompare(b.name));
-  }
-  let teacherList = null;
-  const teacherLabel = (t) => `${t.name} · ${[...t.codes].slice(0, 3).join(", ")} · ${t.erp}`;
-
-  function fillTeacherList() {
-    teacherList = teacherIndex();
-    $("revTeachers").innerHTML = teacherList.map((t) => `<option value="${esc(teacherLabel(t))}"></option>`).join("");
-  }
-  function pickTeacher(value) {
-    const v = String(value || "").trim();
-    const erp = (/·\s*([A-Z0-9-]+)\s*$/.exec(v) || [])[1];
-    let t = erp && teacherList.find((x) => x.erp === erp);
-    if (!t && v) {
-      const key = F.nameKey(v);
-      const hits = teacherList.filter((x) => F.nameKey(x.name) === key);
-      if (hits.length === 1) t = hits[0];
-    }
-    rv.teacher = t || null;
-    const keep = $("revCourse").value;
-    $("revCourse").innerHTML = `<option value="">Any course</option>${t ? [...t.codes].map((c) => `<option value="${esc(c)}">${esc(c)} ${esc(((catalog.get(c) || {}).title || "").slice(0, 40))}</option>`).join("") : ""}`;
-    if (t && [...t.codes].includes(keep)) $("revCourse").value = keep;
-    else if (t) {
-      const planned = [...t.codes].find((c) => plan.courses.some((p) => p.enabled && p.code === c));
-      if (planned && t.codes.size > 1) $("revCourse").value = planned;
-    }
-    const info = $("revTeacherInfo");
-    if (!t) {
-      info.innerHTML = v ? "Pick a teacher from the list (type part of the name, then choose)." : "";
-      return;
-    }
-    const code = [...t.codes].find((c) => plan.courses.some((p) => p.enabled && p.code === c)) || [...t.codes][0];
-    info.innerHTML = `${[...t.codes].map((c) => `${esc(c)} ${esc((catalog.get(c) || {}).title || "")}`).join(" · ")}<br>Now: ${rateTag(t.name, code, t.erp, true)}`;
-  }
-
-  /** Shrink a screenshot to at most 1400 px and JPEG it, so dozens fit in storage. */
-  function shrinkImage(file) {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        const k = Math.min(1, 1400 / Math.max(img.width, img.height));
-        const cv = document.createElement("canvas");
-        cv.width = Math.round(img.width * k);
-        cv.height = Math.round(img.height * k);
-        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-        URL.revokeObjectURL(url);
-        resolve(cv.toDataURL("image/jpeg", 0.8));
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("not an image")); };
-      img.src = url;
-    });
-  }
-  async function addImages(files) {
-    const list = [...files].filter((f) => f && /^image\//.test(f.type));
-    for (const f of list) {
-      try {
-        rv.imgs.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, data: await shrinkImage(f) });
-      } catch (e) { /* skip files that aren't images */ }
-    }
-    if (list.length) renderDraftImgs();
-  }
-  function renderDraftImgs() {
-    $("revImgs").innerHTML = rv.imgs.map((im, i) => `<span class="rev-thumb" data-src="draft:${i}"><img src="${im.data}" alt="screenshot"><button type="button" data-undraft="${i}" title="Remove">✕</button></span>`).join("");
-  }
-
-  function setSeg(id, v) {
-    for (const b of document.querySelectorAll(`#${id} button`)) b.classList.toggle("on", b.dataset.v === String(v));
-  }
-  const segVal = (id) => (document.querySelector(`#${id} button.on`) || {}).dataset?.v ?? "";
-  function setStars(v) {
-    for (const b of document.querySelectorAll("#revTeach button[data-v]")) b.classList.toggle("on", !!v && !b.classList.contains("clear") && Number(b.dataset.v) <= Number(v));
-    $("revTeach").dataset.v = v || "";
-  }
-  const starVal = () => $("revTeach").dataset.v || "";
-  /** "I had them" counts as two people and fixes the count; the others let you say how many. */
-  function setSource(v) {
-    setSeg("revSource", v);
-    const me = v === "me";
-    $("revMine").checked = me;
-    $("revPeople").disabled = me;
-    if (me) $("revPeople").value = 2;
-  }
-
-  /** Little chips for everything a review says (used in the list, profiles and compare). */
-  const MARK_TXT = { "-2": ["harsh", "very strict"], "-1": ["harsh", "strict"], 0: ["", "fair marking"], 1: ["len", "lenient"], 2: ["len", "very lenient"] };
-  const AVG_TXT = { low: ["len", "low avg"], mid: ["len", "avg ok"], high: ["high", "high avg"], topper: ["high", "topper class"] };
-  const SRC_TXT = { me: "you had them", friend: "a friend had them", senior: "a senior", group: "group chat", other: "" };
-  function reviewChips(e) {
-    const m = e.marking != null && e.marking !== "" ? MARK_TXT[String(e.marking)] : e.lenient ? MARK_TXT[String(e.lenient)] : null;
-    const a = AVG_TXT[e.avg];
-    const lv = { easy: "easy", relaxed: "relaxed", normal: "normal", hard: "hard", strict: "strict" };
-    return [
-      m && `<span class="flag ${m[0]}">${m[1]}</span>`,
-      a && `<span class="flag ${a[0]}">${a[1]}${e.avgNum ? ` · ${esc(e.avgNum)}` : ""}</span>`,
-      !a && e.avgNum && `<span class="flag">avg ${esc(e.avgNum)}</span>`,
-      e.teach && `<span class="flag stars" title="Teaching">${"★".repeat(e.teach)}${"☆".repeat(5 - e.teach)}</span>`,
-      e.attendance && `<span class="flag ${e.attendance === "strict" ? "harsh" : e.attendance === "relaxed" ? "len" : ""}">attendance ${lv[e.attendance]}</span>`,
-      e.da && `<span class="flag ${e.da === "hard" ? "harsh" : e.da === "easy" ? "len" : ""}">DAs ${lv[e.da]}</span>`,
-      e.exams && `<span class="flag ${e.exams === "hard" ? "harsh" : e.exams === "easy" ? "len" : ""}">papers ${lv[e.exams]}</span>`,
-      ...(e.tags || []).map((t) => `<span class="flag ${(R.REVIEW_TAGS[t] || 0) > 0 ? "len" : (R.REVIEW_TAGS[t] || 0) < 0 ? "harsh" : ""}">${esc(t)}</span>`),
-      e.grade && `<span class="flag">got ${esc(e.grade)}</span>`,
-      e.course && `<span class="flag">${esc(e.course)}</span>`,
-      e.avoid && `<span class="flag avoid">avoid</span>`,
-    ].filter(Boolean).join("");
-  }
-  const whoSaid = (e) => (e.mine ? "you had them (counts as 2)" : `${SRC_TXT[e.source] ? `${SRC_TXT[e.source]} · ` : ""}${e.people || 1} ${(e.people || 1) > 1 ? "people" : "person: counts half"}`);
-
-  function resetReviewForm(keepTeacher) {
-    if (!keepTeacher) {
-      $("revTeacher").value = "";
-      rv.teacher = null;
-      $("revTeacherInfo").innerHTML = "";
-    }
-    setSeg("revLenient", "");
-    setSeg("revAvg", "");
-    setStars("");
-    for (const id of ["revAttend", "revDA", "revExams"]) setSeg(id, null);
-    setSeg("revSource", "group");
-    for (const b of document.querySelectorAll("#revTags button")) b.classList.remove("on");
-    $("revCourse").value = "";
-    $("revGrade").value = "";
-    $("revAvgNum").value = "";
-    $("revPeople").value = 1;
-    $("revPeople").disabled = false;
-    $("revMine").checked = false;
-    $("revAvoid").checked = false;
-    $("revText").value = "";
-    rv.imgs = [];
-    renderDraftImgs();
-    setEditing(null);
-  }
-
-  /** The form edits a saved review (Save becomes Update) or adds a new one. */
-  function setEditing(ed) {
-    rv.editing = ed;
-    $("revSave").textContent = ed ? "Update review" : "Save review";
-    $("revCancelEdit").hidden = !ed;
-    $("revForm").classList.toggle("editing", !!ed);
-    $("revFormTitle").textContent = ed ? "Editing a saved review" : "New review";
-  }
-
-  /** Load a saved review back into the form. */
-  async function editReview(erp, id) {
-    const rec = myReviews[erp];
-    const e = rec && rec.entries.find((x) => x.id === id);
-    if (!e) return;
-    if (!teacherList) fillTeacherList();
-    const t = teacherList.find((x) => x.erp === erp);
-    $("revTeacher").value = t ? teacherLabel(t) : rec.name;
-    pickTeacher($("revTeacher").value);
-    setSeg("revLenient", e.marking != null && e.marking !== "" ? String(e.marking) : e.lenient ? String(e.lenient) : "");
-    setSeg("revAvg", e.avg || "");
-    setStars(e.teach || "");
-    setSeg("revAttend", e.attendance || null);
-    setSeg("revDA", e.da || null);
-    setSeg("revExams", e.exams || null);
-    for (const b of document.querySelectorAll("#revTags button")) b.classList.toggle("on", (e.tags || []).includes(b.dataset.tag));
-    $("revCourse").value = e.course || "";
-    $("revGrade").value = e.grade || "";
-    $("revAvgNum").value = e.avgNum || "";
-    setSource(e.mine ? "me" : e.source || "group");
-    $("revPeople").value = e.people || 1;
-    $("revMine").checked = !!e.mine;
-    $("revAvoid").checked = !!e.avoid;
-    $("revText").value = e.text || "";
-    const keys = (e.imgs || []).map((x) => `revimg:${x}`);
-    const got = keys.length ? await api.storage.local.get(keys) : {};
-    rv.imgs = (e.imgs || []).filter((x) => got[`revimg:${x}`]).map((x) => ({ id: x, data: got[`revimg:${x}`], saved: true }));
-    renderDraftImgs();
-    setEditing({ erp, id });
-    $("revForm").scrollIntoView({ block: "nearest" });
-    $("revText").focus();
-  }
-
-  async function saveReview() {
-    if (!rv.teacher) {
-      pickTeacher($("revTeacher").value);
-      if (!rv.teacher) return toast("Pick the teacher first: type part of the name and choose from the list.");
-    }
-    const text = $("revText").value.trim();
-    const mk = segVal("revLenient");
-    const marking = mk === "" ? null : Number(mk);
-    const lenient = marking == null ? 0 : Math.sign(marking);
-    const avg = segVal("revAvg") || null;
-    const avoid = $("revAvoid").checked;
-    const detail = {
-      marking,
-      teach: Number(starVal()) || null,
-      attendance: segVal("revAttend") || null,
-      da: segVal("revDA") || null,
-      exams: segVal("revExams") || null,
-      tags: [...document.querySelectorAll("#revTags button.on")].map((b) => b.dataset.tag),
-      course: $("revCourse").value || null,
-      grade: $("revGrade").value || null,
-      avgNum: $("revAvgNum").value.trim() || null,
-      source: segVal("revSource") || "group",
-    };
-    const anything = text || rv.imgs.length || marking != null || avg || avoid || detail.teach || detail.attendance || detail.da || detail.exams || detail.tags.length || detail.grade || detail.avgNum;
-    if (!anything) return toast("Add something: marking, class average, a tag, the messages or a screenshot.");
-    const t = rv.teacher;
-    const ed = rv.editing;
-    const old = ed && myReviews[ed.erp] && myReviews[ed.erp].entries.find((x) => x.id === ed.id);
-    const entry = {
-      id: old ? old.id : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-      at: old ? old.at : Date.now(),
-      ...(old ? { edited: Date.now() } : {}),
-      lenient, avg, avoid,
-      ...detail,
-      people: Math.max(1, Math.min(50, Number($("revPeople").value) || 1)),
-      mine: detail.source === "me",
-      text,
-      imgs: rv.imgs.map((im) => im.id),
-    };
-    const imgs = Object.fromEntries(rv.imgs.filter((im) => !im.saved).map((im) => [`revimg:${im.id}`, im.data]));
-    const next = { ...myReviews };
-    let dropImgs = [];
-    if (old) {
-      // Take the old version out (it may even move to another teacher); screenshots removed in the form go too.
-      const was = next[ed.erp];
-      was.entries = was.entries.filter((x) => x.id !== ed.id);
-      if (!was.entries.length) delete next[ed.erp];
-      dropImgs = (old.imgs || []).filter((x) => !entry.imgs.includes(x)).map((x) => `revimg:${x}`);
-    }
-    const rec = next[t.erp] || { name: t.name, codes: [...t.codes], entries: [] };
-    rec.entries = old && ed.erp === t.erp
-      ? [...rec.entries, entry].sort((a, b) => (a.at || 0) - (b.at || 0))
-      : [...(rec.entries || []), entry];
-    next[t.erp] = rec;
-    try {
-      await api.storage.local.set({ ...imgs, myReviews: next });
-      if (dropImgs.length) await api.storage.local.remove(dropImgs);
-    } catch (e) {
-      return toast(`Couldn't save: ${e.message}`);
-    }
-    myReviews = next;
-    R.setMyReviews(myReviews);
-    rv.dirty = true;
-    resetReviewForm(true);
-    pickTeacher(teacherLabel(t));
-    renderReviews();
-    renderAll();
-    toast(`${old ? "Updated" : "Saved"} for ${t.name}. Press “Re-rank and rebuild timetable” to put it to work in your picks.`);
-  }
-
-  async function deleteReview(erp, id) {
-    const rec = myReviews[erp];
-    if (!rec) return;
-    const e = rec.entries.find((x) => x.id === id);
-    if (!e || !confirm(`Delete this review of ${rec.name}?`)) return;
-    rec.entries = rec.entries.filter((x) => x.id !== id);
-    if (rv.editing && rv.editing.id === id) resetReviewForm(true);
-    const next = { ...myReviews };
-    if (rec.entries.length) next[erp] = rec;
-    else delete next[erp];
-    myReviews = next;
-    await api.storage.local.set({ myReviews });
-    if (e.imgs && e.imgs.length) await api.storage.local.remove(e.imgs.map((x) => `revimg:${x}`));
-    R.setMyReviews(myReviews);
-    rv.dirty = true;
-    renderReviews();
-    renderAll();
-  }
-
-  const LEN_TXT = { 1: ["len", "chill"], "-1": ["harsh", "strict"] };
-  async function renderReviews() {
-    const recs = Object.entries(myReviews).filter(([, r]) => r && r.entries && r.entries.length);
-    const n = reviewCount();
-    $("revListMeta").textContent = n ? `${n} review${n === 1 ? "" : "s"} of ${recs.length} teacher${recs.length === 1 ? "" : "s"}` : "";
-    $("revRebuildHint").hidden = !rv.dirty;
-    if (!recs.length) {
-      $("revList").innerHTML = `<div class="rev-empty">Nothing yet. Pick a teacher on the left, paste what people said (or a screenshot), mark chill/strict and the class average, and save. Tip: the small <b>＋</b> next to any teacher's rating opens this with them picked.</div>`;
-      return;
-    }
-    const imgKeys = recs.flatMap(([, r]) => r.entries.flatMap((e) => (e.imgs || []).map((x) => `revimg:${x}`)));
-    const got = imgKeys.length ? await api.storage.local.get(imgKeys) : {};
-    recs.sort((a, b) => Math.max(...b[1].entries.map((e) => e.at || 0)) - Math.max(...a[1].entries.map((e) => e.at || 0)));
-    $("revList").innerHTML = recs.map(([erp, r]) => {
-      const code = (r.codes || []).find((c) => plan.courses.some((p) => p.enabled && p.code === c)) || (r.codes || [])[0] || "";
-      return `<div class="rev-card">
-        <div class="rev-card-head"><b>${facLink(r.name, erp, code)}</b><span class="muted">${esc((r.codes || []).slice(0, 3).join(", "))} · ${esc(erp)}</span>${rateTag(r.name, code, erp, true)}
-          <button type="button" class="btn small ghost" data-revadd="${esc(erp)}" style="margin-left:auto">Add another</button></div>
-        ${r.entries.map((e) => {
-          const meta = `${reviewChips(e)}<span class="muted">${whoSaid(e)} · ${new Date(e.at || 0).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${e.edited ? " · edited" : ""}</span>`;
-          const thumbs = (e.imgs || []).filter((x) => got[`revimg:${x}`]).map((x) => `<span class="rev-thumb" data-src="revimg:${esc(x)}"><img src="${got[`revimg:${x}`]}" alt="screenshot"></span>`).join("");
-          return `<div class="rev-entry"><div class="rev-meta">${meta}</div><span class="rev-btns"><button type="button" class="rev-del" data-revedit="${esc(erp)}|${esc(e.id)}" title="Change this review">Edit</button><button type="button" class="rev-del" data-revdel="${esc(erp)}|${esc(e.id)}" title="Delete this review">Delete</button></span>${e.text ? `<p>${esc(e.text)}</p>` : ""}${thumbs ? `<div class="rev-imgs">${thumbs}</div>` : ""}</div>`;
-        }).join("")}
-      </div>`;
-    }).join("");
-  }
-  function renderReviewsCount() {
-    const n = reviewCount();
-    $("reviewsCount").hidden = !n;
-    $("reviewsCount").textContent = n;
-  }
-
-  function openReviews(erp) {
-    if (!teacherList) fillTeacherList();
-    if (erp) {
-      const t = teacherList.find((x) => x.erp === erp);
-      if (t) {
-        resetReviewForm();
-        $("revTeacher").value = teacherLabel(t);
-        pickTeacher($("revTeacher").value);
-      }
-    }
-    renderReviews();
-    if (!$("reviewsDlg").open) $("reviewsDlg").showModal();
-    setTimeout(() => (rv.teacher ? $("revText") : $("revTeacher")).focus(), 30);
-  }
-
-  $("reviewsBtn").addEventListener("click", () => openReviews());
-  $("revTeacher").addEventListener("input", (e) => pickTeacher(e.target.value));
-  $("revTeacher").addEventListener("change", (e) => pickTeacher(e.target.value));
-  for (const id of ["revLenient", "revAvg", "revAttend", "revDA", "revExams"]) {
-    $(id).addEventListener("click", (e) => {
-      const b = e.target.closest("button");
-      if (!b) return;
-      // the three-way ones can be cleared by clicking the chosen button again
-      if (["revAttend", "revDA", "revExams"].includes(id) && b.classList.contains("on")) setSeg(id, null);
-      else setSeg(id, b.dataset.v);
-    });
-  }
-  $("revSource").addEventListener("click", (e) => {
-    const b = e.target.closest("button");
-    if (b) setSource(b.dataset.v);
-  });
-  $("revTeach").addEventListener("click", (e) => {
-    const b = e.target.closest("button");
-    if (b) setStars(b.dataset.v === starVal() ? "" : b.dataset.v);
-  });
-  $("revTags").innerHTML = Object.entries(R.REVIEW_TAGS).map(([t, w]) => `<button type="button" class="${w > 0 ? "good" : "bad"}" data-tag="${esc(t)}">${esc(t)}</button>`).join("");
-  $("revTags").addEventListener("click", (e) => {
-    const b = e.target.closest("button");
-    if (b) b.classList.toggle("on");
-  });
-  $("revAvoid").addEventListener("change", (e) => {
-    if (e.target.checked && segVal("revLenient") === "") setSeg("revLenient", "-1");
-  });
-  $("revFiles").addEventListener("change", (e) => {
-    addImages(e.target.files);
-    e.target.value = "";
-  });
-  $("revForm").addEventListener("paste", (e) => {
-    const files = [...(e.clipboardData || {}).items || []].filter((i) => i.kind === "file").map((i) => i.getAsFile());
-    if (files.length) {
-      e.preventDefault();
-      addImages(files);
-    }
-  });
-  $("revForm").addEventListener("dragover", (e) => { e.preventDefault(); $("revForm").classList.add("drag"); });
-  $("revForm").addEventListener("dragleave", () => $("revForm").classList.remove("drag"));
-  $("revForm").addEventListener("drop", (e) => {
-    e.preventDefault();
-    $("revForm").classList.remove("drag");
-    addImages(e.dataTransfer.files);
-  });
-  $("revSave").addEventListener("click", saveReview);
-  $("revCancelEdit").addEventListener("click", () => resetReviewForm(true));
-  $("revText").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) saveReview();
-  });
-  $("reviewsDlg").addEventListener("click", (e) => {
-    const un = e.target.closest("[data-undraft]");
-    if (un) {
-      rv.imgs.splice(Number(un.dataset.undraft), 1);
-      return renderDraftImgs();
-    }
-    const ed = e.target.closest("[data-revedit]");
-    if (ed) {
-      const [erp, id] = ed.dataset.revedit.split("|");
-      return editReview(erp, id);
-    }
-    const del = e.target.closest("[data-revdel]");
-    if (del) {
-      const [erp, id] = del.dataset.revdel.split("|");
-      return deleteReview(erp, id);
-    }
-    const add = e.target.closest("[data-revadd]");
-    if (add) return openReviews(add.dataset.revadd);
-    const th = e.target.closest(".rev-thumb");
-    if (th) {
-      $("lightboxImg").src = th.querySelector("img").src;
-      $("lightbox").showModal();
-    }
-  });
-  $("lightbox").addEventListener("click", () => $("lightbox").close());
-  $("lightbox").addEventListener("close", () => ($("lightboxImg").src = ""));
-  $("revRebuild").addEventListener("click", () => {
-    rv.dirty = false;
-    $("reviewsDlg").close();
-    $("buildBtn").click();
-  });
-  // The ＋ next to every rating chip: review that teacher.
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest(".addrev");
-    if (!b) return;
-    e.preventDefault();
-    e.stopPropagation();
-    openReviews(b.dataset.erp);
-  }, true);
-
-  /* ---------------- WhatsApp import + sharing reviews ---------------- */
-
-  const wa = { file: "", msgs: null, found: [], pick: new Map() };
-
-  function waTeachers(all) {
-    if (!teacherList) fillTeacherList();
-    const planned = new Set(plan.courses.filter((c) => c.enabled).map((c) => c.code));
-    return teacherList.filter((t) => all || [...t.codes].some((c) => planned.has(c))).map((t) => ({ erp: t.erp, name: t.name, codes: [...t.codes] }));
-  }
-  function waRun() {
-    const W = globalThis.FFCS_WHATSAPP;
-    wa.found = W.findTeachers(wa.msgs, waTeachers($("waAll").checked));
-    wa.pick = new Map(wa.found.filter((f) => f.opinion).map((f) => [f.erp, { on: true, lenient: f.lenient, avg: f.avg || "", avoid: f.avoid, people: Math.max(1, f.people) }]));
-    renderWa();
-  }
-  function renderWa() {
-    const list = wa.found.filter((f) => !$("waOpinion").checked || f.opinion);
-    $("waMeta").textContent = `${wa.file}: ${wa.msgs.length} messages · ${list.length} teacher${list.length === 1 ? "" : "s"}`;
-    const seg = (erp, key, opts, val) => `<span class="seg mini" data-wa="${esc(erp)}" data-key="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(val) === String(v) ? "on" : ""}">${l}</button>`).join("")}</span>`;
-    $("waList").innerHTML = list.length ? list.map((f) => {
-      const p = wa.pick.get(f.erp) || { on: false, lenient: f.lenient, avg: f.avg || "", avoid: f.avoid, people: Math.max(1, f.people) };
-      wa.pick.set(f.erp, p);
-      const code = f.codes.find((c) => plan.courses.some((x) => x.enabled && x.code === c)) || f.codes[0];
-      return `<div class="wa-card ${p.on ? "on" : ""}">
-        <div class="wa-head"><label class="rev-check"><input type="checkbox" data-waon="${esc(f.erp)}" ${p.on ? "checked" : ""}></label><b>${facLink(f.name, f.erp, code)}</b><span class="muted small">${esc(f.codes.slice(0, 3).join(", "))}</span>${rateTag(f.name, code, f.erp, true)}
-          <span class="wa-guess">${seg(f.erp, "lenient", [[1, "chill"], [0, "–"], [-1, "strict"]], p.lenient)}${seg(f.erp, "avg", [["mid", "avg ok"], ["", "–"], ["high", "high avg"]], p.avg)}<label class="rev-check small"><input type="checkbox" data-waavoid="${esc(f.erp)}" ${p.avoid ? "checked" : ""}> avoid</label><label class="small muted">people <input type="number" class="wa-people" data-wapeople="${esc(f.erp)}" min="1" max="50" value="${p.people}"></label></span></div>
-        <ul class="wa-msgs">${f.hits.slice(0, 8).map((h) => `<li class="${h.question ? "q" : ""}"><span>${esc(h.text.slice(0, 300))}</span>${h.replies.length ? `<ul>${h.replies.map((r) => `<li>${esc(r.slice(0, 220))}</li>`).join("")}</ul>` : ""}</li>`).join("")}${f.hits.length > 8 ? `<li class="muted">…and ${f.hits.length - 8} more</li>` : ""}</ul>
-      </div>`;
-    }).join("") : `<p class="muted">No teacher of ${$("waAll").checked ? "any course" : "your planned courses"} is discussed in this chat${$("waOpinion").checked ? " with an opinion" : ""}.</p>`;
-    const n = [...wa.pick.values()].filter((p) => p.on).length;
-    $("waCount").textContent = n ? `${n} ticked` : "Nothing ticked";
-    $("waAdd").disabled = !n;
-  }
-  $("waFile").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-    try {
-      const W = globalThis.FFCS_WHATSAPP;
-      wa.file = file.name;
-      wa.msgs = W.parseChat(await W.chatText(file));
-      if (!wa.msgs.length) return toast("That doesn't look like a WhatsApp export (Export chat → Without media).");
-      waRun();
-      $("waDlg").showModal();
-    } catch (err) {
-      toast(`Couldn't read it: ${err.message}`);
-    }
-  });
-  $("waAll").addEventListener("change", waRun);
-  $("waOpinion").addEventListener("change", renderWa);
-  $("waList").addEventListener("click", (e) => {
-    const b = e.target.closest(".seg.mini button");
-    if (!b) return;
-    const box = b.closest("[data-wa]");
-    const p = wa.pick.get(box.dataset.wa);
-    p[box.dataset.key] = box.dataset.key === "lenient" ? Number(b.dataset.v) : b.dataset.v;
-    p.on = true;
-    renderWa();
-  });
-  $("waList").addEventListener("change", (e) => {
-    const t = e.target;
-    const erp = t.dataset.waon || t.dataset.waavoid || t.dataset.wapeople;
-    if (!erp) return;
-    const p = wa.pick.get(erp);
-    if (t.dataset.waon) p.on = t.checked;
-    if (t.dataset.waavoid) (p.avoid = t.checked), (p.on = true);
-    if (t.dataset.wapeople) (p.people = Math.max(1, Math.min(50, Number(t.value) || 1))), (p.on = true);
-    renderWa();
-  });
-  $("waAdd").addEventListener("click", async () => {
-    const next = { ...myReviews };
-    let n = 0;
-    for (const f of wa.found) {
-      const p = wa.pick.get(f.erp);
-      if (!p || !p.on) continue;
-      const text = f.hits.slice(0, 8).map((h) => (h.question ? `Q: ${h.text}${h.replies.length ? `\n→ ${h.replies.join("\n→ ")}` : ""}` : `“${h.text}”`)).join("\n").slice(0, 3000);
-      const id = `wa${(f.erp + wa.file).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}`;
-      const rec = next[f.erp] || { name: f.name, codes: f.codes, entries: [] };
-      rec.entries = [...(rec.entries || []).filter((x) => x.id !== id), { id, at: Date.now(), lenient: p.lenient, avg: p.avg || null, avoid: p.avoid, people: p.people, mine: false, text: `[${wa.file}]\n${text}`, imgs: [], source: "whatsapp" }];
-      next[f.erp] = rec;
-      n++;
-    }
-    myReviews = next;
-    await api.storage.local.set({ myReviews });
-    R.setMyReviews(myReviews);
-    rv.dirty = true;
-    $("waDlg").close();
-    renderReviews();
-    renderAll();
-    toast(`${n} review${n === 1 ? "" : "s"} added from ${wa.file}. Importing the same chat again replaces them, not doubles them.`);
-  });
-
-  $("revExport").addEventListener("click", async () => {
-    if (!reviewCount()) return toast("No reviews to share yet.");
-    const keys = Object.values(myReviews).flatMap((r) => r.entries.flatMap((e) => (e.imgs || []).map((x) => `revimg:${x}`)));
-    const imgs = keys.length ? await api.storage.local.get(keys) : {};
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({ kind: "ffcs-sniper-reviews", version: 1, made: Date.now(), reviews: myReviews, images: imgs })], { type: "application/json" }));
-    a.download = `ffcs-reviews-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast("Saved. Send the file to friends: they press “Add a friend's reviews”.");
-  });
-  $("revImport").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-    try {
-      const data = JSON.parse(await file.text());
-      const src = data && (data.kind === "ffcs-sniper-reviews" ? data.reviews : data.myReviews);
-      if (!src || typeof src !== "object") throw new Error("not a reviews file");
-      const next = { ...myReviews };
-      const imgs = {};
-      let n = 0;
-      for (const [erp, r] of Object.entries(src)) {
-        if (!r || !Array.isArray(r.entries)) continue;
-        const have = next[erp] || { name: r.name, codes: r.codes || [], entries: [] };
-        const ids = new Set(have.entries.map((x) => x.id));
-        for (const en of r.entries) {
-          if (!en || ids.has(en.id)) continue;
-          const keep = (en.imgs || []).filter((x) => data.images && data.images[`revimg:${x}`]);
-          keep.forEach((x) => (imgs[`revimg:${x}`] = data.images[`revimg:${x}`]));
-          // A friend's own experience counts like any other person's word: 2 people at most, never "you".
-          have.entries.push({ ...en, mine: false, people: en.mine ? 2 : en.people || 1, from: file.name, imgs: keep });
-          n++;
-        }
-        next[erp] = have;
-      }
-      myReviews = next;
-      await api.storage.local.set({ ...imgs, myReviews });
-      R.setMyReviews(myReviews);
-      rv.dirty = true;
-      renderReviews();
-      renderAll();
-      toast(n ? `Added ${n} review${n === 1 ? "" : "s"} from ${file.name}.` : "Nothing new in that file.");
-    } catch (err) {
-      toast(`Couldn't add it: ${err.message}`);
-    }
-  });
-
-  /* ---------------- seat history + compare teachers ---------------- */
+  /* ---------------- teacher names ---------------- */
 
   let seatHist = {}; // from the VTOP tab: { "CODE|classIds": [[t, seats], …] }
 
-  /** Little line of free seats over time for one class (empty when nothing was seen yet). */
-  function sparkline(code, cls) {
-    if (!cls) return "";
-    const key = Object.keys(seatHist).find((k) => k.startsWith(`${code}|`) && k.slice(code.length + 1).split("+").includes(cls.classId));
-    const h = key && seatHist[key];
-    if (!h || h.length < 2) return "";
-    const W = 90, H = 22;
-    const t0 = h[0][0], t1 = h[h.length - 1][0] || t0 + 1;
-    const max = Math.max(1, ...h.map((x) => x[1]));
-    const pts = h.map(([t, v]) => `${(((t - t0) / Math.max(1, t1 - t0)) * W).toFixed(1)},${(H - 2 - (v / max) * (H - 4)).toFixed(1)}`).join(" ");
-    const last = h[h.length - 1][1];
-    const mins = Math.max(1, Math.round((t1 - t0) / 60000));
-    const firstZero = h.find((x) => x[1] === 0);
-    const tip = `Free seats over the last ${mins >= 120 ? `${Math.round(mins / 60)} h` : `${mins} min`}: ${h[0][1]} → ${last}${firstZero ? `; full since ${new Date(firstZero[0]).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}`;
-    return `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(tip)}"><title>${esc(tip)}</title><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
-  }
-
-  const cmp = { code: null, sel: [] };
-  /** Every teacher of a course (one entry per teacher), best score first. */
-  function courseTeachers(code) {
-    const by = new Map();
-    for (const o of optionsOf(code)) {
-      const m = o.theory || o.lab;
-      if (!m || !m.erp) continue;
-      const t = by.get(m.erp) || { erp: m.erp, name: m.faculty, opts: [], visible: false };
-      t.opts.push(o);
-      if (visibleToYou(code, o)) t.visible = true;
-      by.set(m.erp, t);
-    }
-    return [...by.values()].map((t) => ({ ...t, sc: scoreOf(t.name, code, t.erp) })).sort((a, b) => b.visible - a.visible || b.sc.adj - a.sc.adj);
-  }
-
-  function openCompare(code) {
-    cmp.code = code;
-    const all = courseTeachers(code);
-    const off = plan.settings.theoryStrict && plan.settings.theoryTime !== "any" && !plan.courses.some((c) => c.code === code && c.anyHalf);
-    const fits = all.filter((t) => t.visible && (!off || t.opts.some((o) => !offHalf(o))));
-    cmp.sel = (fits.length ? fits : all).slice(0, 4).map((t) => t.erp);
-    renderCompare();
-    if (!$("cmpDlg").open) $("cmpDlg").showModal();
-  }
-
-  function renderCompare() {
-    const code = cmp.code;
-    const course = catalog.get(code) || {};
-    const all = courseTeachers(code);
-    $("cmpTitle").textContent = `${code} ${course.title || ""}`;
-    $("cmpChips").innerHTML = all.map((t) => `<button type="button" class="cmp-chip ${cmp.sel.includes(t.erp) ? "on" : ""} ${t.visible ? "" : "other"}" data-cmp="${esc(t.erp)}" title="${t.visible ? "" : "Not on your programme sheet. "}Score ${t.sc.adj.toFixed(2)}">${esc(t.name)} <i>${t.sc.adj.toFixed(1)}</i></button>`).join("");
-    const cols = cmp.sel.map((e) => all.find((t) => t.erp === e)).filter(Boolean);
-    if (!cols.length) {
-      $("cmpTable").innerHTML = `<p class="muted">Pick up to 5 teachers above.</p>`;
-      return;
-    }
-    const best = (t) => t.opts.slice().sort((a, b) => offHalf(a) - offHalf(b) || optionScore(b) - optionScore(a))[0];
-    const tags = (b) => (b && b.tags ? Object.entries(b.tags).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([tag, k]) => {
-      const w = R.LENIENT_TAGS[tag] || 0;
-      return `<span class="ftag ${w > 0 ? "good" : w < 0 ? "bad" : ""}">${esc(tag)} <b>×${k}</b></span>`;
-    }).join("") : "");
-    const num = (v) => (v == null || !Number(v) ? "–" : Number(v).toFixed(1));
-    const row = (label, f) => `<tr><th>${label}</th>${cols.map((t) => `<td>${f(t)}</td>`).join("")}</tr>`;
-    const g = (t) => R.groupNoteOf(t.name, t.erp);
-    const mine = (t) => ((myReviews[t.erp] && myReviews[t.erp].entries) || []);
-    $("cmpTable").innerHTML = `<table class="cmp"><thead><tr><th></th>${cols.map((t) => `<th><div class="cmp-photo"><span>${esc(initials(t.name))}</span>${/^\d+$/.test(t.erp) ? `<img alt="" src="${PHOTO(t.erp)}">` : ""}</div>${facLink(t.name, t.erp, code)}<button type="button" class="addrev" data-erp="${esc(t.erp)}" title="Add a review">＋</button></th>`).join("")}</tr></thead><tbody>
-      ${row("Score", (t) => rateTag(t.name, code, t.erp, true))}
-      ${row("vitfac", (t) => (t.sc.b && t.sc.b.n ? `<b>${t.sc.b.wPct}%</b> W · ${t.sc.b.n} reviews<br><span class="muted">Lecture ${num(t.sc.b.lecture)} · DA ${num(t.sc.b.da)} · Vibe ${num(t.sc.b.vibe)}</span>` : `<span class="muted">no reviews</span>`))}
-      ${row("vitfac tags", (t) => `<div class="ftags">${tags(t.sc.b) || `<span class="muted">–</span>`}</div>`)}
-      ${row("VITRATE", (t) => (t.sc.a && t.sc.a.n ? `Marks ${num(t.sc.a.marks)} · Attendance ${num(t.sc.a.att)} · Teaching ${num(t.sc.a.teach)} <span class="muted">(${t.sc.a.n})</span>` : `<span class="muted">–</span>`))}
-      ${row("WhatsApp", (t) => (g(t) ? `<span class="muted">${g(t).people == null ? "" : `${g(t).people} ${g(t).people === 1 ? "person" : "people"}: `}</span>${g(t).says.slice(0, 2).map((x) => esc(x)).join("<br>")}` : `<span class="muted">–</span>`))}
-      ${row("Your reviews", (t) => (mine(t).length ? mine(t).slice(-2).map((e) => esc(e.text || "(screenshot)").slice(0, 120)).join("<br>") : `<span class="muted">–</span>`))}
-      ${row("Classes", (t) => t.opts.map((o) => `<span class="mono ${offHalf(o) ? "muted" : ""}">${esc(F.choiceSlots(o))}</span>${seatTag(code, o.theory || o.lab)}`).join("<br>"))}
-      ${row("Seats over time", (t) => sparkline(code, (best(t) || {}).theory || (best(t) || {}).lab) || `<span class="muted">not watched yet</span>`)}
-    </tbody></table>`;
-    for (const img of $("cmpTable").querySelectorAll(".cmp-photo img")) img.addEventListener("error", () => img.remove());
-  }
-
-  $("cmpChips").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-cmp]");
-    if (!b) return;
-    const erp = b.dataset.cmp;
-    if (cmp.sel.includes(erp)) cmp.sel = cmp.sel.filter((x) => x !== erp);
-    else if (cmp.sel.length >= 5) return toast("Up to 5 at once: unselect one first.");
-    else cmp.sel = [...cmp.sel, erp];
-    renderCompare();
-  });
-
-  /* ---------------- teacher profile ---------------- */
-
-  /** A teacher's name that opens their profile (click). */
-  function facLink(name, erp, code) {
-    if (!name) return "";
-    return `<span class="faclink" data-erp="${esc(erp || "")}" data-fac="${esc(name)}" data-code="${esc(code || "")}" title="Click: profile, all reviews, photo, Google/Reddit search, add a review">${esc(name)}</span>`;
+  /** A teacher's name (plain text: no profiles or reviews in the add/drop build). */
+  function facLink(name) {
+    return name ? esc(name) : "";
   }
   /** Who teaches the class your plan expects for a course (for the timetable cells). */
   function slotTeacher(code) {
@@ -2542,151 +1808,6 @@
     const p = x && (x.theory || x.lab);
     return p && p.faculty ? { faculty: p.faculty, erp: p.erp, code } : null;
   }
-
-  const PHOTO = (erp) => `https://blfxhlmpvdhcpdwgrffr.supabase.co/storage/v1/object/public/images/${encodeURIComponent(erp)}.webp`;
-  const google = (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
-  const initials = (n) => String(n || "").replace(/^(DR|PROF)\.?\s+/i, "").split(/[\s.]+/).filter((w) => w.length > 1).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
-  const stars = (v) => (v == null || !Number(v) ? `<span class="muted">–</span>` : `<span class="bar5"><i style="width:${Math.max(0, Math.min(100, (Number(v) / 5) * 100))}%"></i></span><b>${Number(v).toFixed(1)}</b>`);
-  let facCurrent = null;
-
-  async function openProfile(fac, erp, code) {
-    if (!teacherList) fillTeacherList();
-    const t = (erp && teacherList.find((x) => x.erp === erp)) || teacherList.find((x) => F.nameKey(x.name) === F.nameKey(fac));
-    erp = erp || (t && t.erp) || "";
-    const name = (t && t.name) || fac;
-    const codes = t ? [...t.codes] : code ? [code] : [];
-    code = code || codes.find((c) => plan.courses.some((p) => p.enabled && p.code === c)) || codes[0] || "";
-    facCurrent = { fac: name, erp, code };
-    const sc = scoreOf(name, code, erp);
-    const a = sc.a, b = sc.b, note = sc.note;
-    const group = R.groupNoteOf(name, erp);
-    const mineRec = myReviews[erp];
-    const clean = name.replace(/\s+/g, " ").trim();
-
-    // ---- header: photo, name, score, search buttons
-    const flags = rateTag(name, code, erp, true);
-    $("facHead").innerHTML = `
-      <div class="fac-photo"><span>${esc(initials(clean))}</span>${erp && /^\d+$/.test(erp) ? `<img id="facPhoto" alt="" src="${PHOTO(erp)}">` : ""}</div>
-      <div class="fac-id">
-        <h2>${esc(clean)}</h2>
-        <div class="muted small">${[erp && `ERP ${esc(erp)}`, a && a.desig && esc(a.desig), b && b.dept && esc(b.dept), t && [...t.codes].length && `${t.codes.size} course${t.codes.size > 1 ? "s" : ""} this semester`].filter(Boolean).join(" · ")}</div>
-        <div class="fac-score">${flags}<span class="muted small">score used for ranking (${esc(R.PREFS[sc.pref])}): <b>${sc.adj.toFixed(2)}</b> / 5</span></div>
-        <div class="fac-search">
-          <a class="btn small" target="_blank" rel="noopener" href="${google(`"${clean}" VIT Chennai`)}">Google</a>
-          <a class="btn small" target="_blank" rel="noopener" href="${google(`"${clean}" VIT reddit`)}">Google + Reddit</a>
-          <a class="btn small" target="_blank" rel="noopener" href="${google(`${clean} VIT Chennai faculty review class average`)}">Reviews search</a>
-          <a class="btn small" target="_blank" rel="noopener" href="${google(`"${clean}" site:chennai.vit.ac.in OR site:vit.ac.in`)}">VIT profile</a>
-          <a class="btn small" target="_blank" rel="noopener" href="https://scholar.google.com/scholar?q=${encodeURIComponent(`"${clean}" VIT`)}">Scholar</a>
-          <button type="button" class="btn small ghost" id="facVitfac" title="Opens vitfac with the name copied: paste it into its search">vitfac ↗</button>
-          <button type="button" class="btn small ghost" id="facCopy">Copy name</button>
-        </div>
-      </div>`;
-    const img = $("facPhoto");
-    if (img) {
-      img.addEventListener("error", () => img.remove());
-      img.addEventListener("click", () => {
-        $("lightboxImg").src = img.src;
-        $("lightbox").showModal();
-      });
-    }
-
-    // ---- what they teach this semester
-    const rows = [];
-    for (const c of codes) {
-      const cc = catalog.get(c);
-      if (!cc) continue;
-      const mine = plan.courses.find((p) => p.code === c);
-      for (const cls of [...cc.theory, ...cc.lab].filter((x) => x.erp === erp)) {
-        const rank = mine ? mine.choices.findIndex((ch) => (ch.theory && ch.theory.classId === cls.classId) || (ch.lab && ch.lab.classId === cls.classId)) : -1;
-        const onSheet = (() => {
-          const pg = programme.get(c);
-          return pg && pg.classes && pg.classes.some(([, slot, e]) => F.sameSlot(slot, cls.slot) && String(e) === String(erp));
-        })();
-        rows.push(`<tr><td><b>${esc(c)}</b> <span class="muted">${esc(cc.title)}</span></td><td class="mono">${esc(cls.slot)}</td><td class="mono muted">${esc(cls.classId)}</td><td>${seatTag(c, cls) || `<span class="muted">not scanned</span>`}${sparkline(c, cls)}</td><td>${onSheet ? `<span class="tag prog">${esc(PROG.programme)}</span>` : ""}${rank >= 0 ? ` <span class="tag prog">your #${rank + 1}${mine && mine.enabled ? "" : " (off)"}</span>` : ""}</td></tr>`);
-      }
-    }
-
-    // ---- vitfac tags
-    const tagHtml = b && b.tags && Object.keys(b.tags).length
-      ? Object.entries(b.tags).sort((x, y) => y[1] - x[1]).map(([tag, k]) => {
-          const w = R.LENIENT_TAGS[tag] || 0;
-          const cls = w > 0 ? "good" : w < 0 ? "bad" : (b.red || []).includes(tag) ? "bad" : (b.green || []).includes(tag) ? "good" : "";
-          return `<span class="ftag ${cls}">${esc(tag)} <b>×${k}</b></span>`;
-        }).join("")
-      : [...(b ? b.green || [] : []).map((x) => `<span class="ftag good">${esc(x)}</span>`), ...(b ? b.red || [] : []).map((x) => `<span class="ftag bad">${esc(x)}</span>`)].join("");
-
-    // ---- your reviews (with screenshots)
-    const entries = (mineRec && mineRec.entries) || [];
-    const imgKeys = entries.flatMap((e) => (e.imgs || []).map((x) => `revimg:${x}`));
-    const got = imgKeys.length ? await api.storage.local.get(imgKeys) : {};
-    const yours = entries.map((e) => {
-      return `<li><div class="rev-meta">${reviewChips(e)}<span class="muted">${whoSaid(e)} · ${new Date(e.at || 0).toLocaleString([], { day: "numeric", month: "short" })}</span></div>${e.text ? `<p>${esc(e.text)}</p>` : ""}${(e.imgs || []).filter((x) => got[`revimg:${x}`]).length ? `<div class="rev-imgs">${e.imgs.filter((x) => got[`revimg:${x}`]).map((x) => `<span class="rev-thumb"><img src="${got[`revimg:${x}`]}" alt="screenshot"></span>`).join("")}</div>` : ""}</li>`;
-    }).join("");
-
-    const sec = (title, sub, body) => `<section class="fac-sec"><h3>${title}${sub ? ` <span class="muted small">${sub}</span>` : ""}</h3>${body}</section>`;
-    $("facBody").innerHTML = [
-      sec("Teaching this semester", rows.length ? `${rows.length} class${rows.length > 1 ? "es" : ""}` : "", rows.length ? `<table class="fac-classes"><tbody>${rows.join("")}</tbody></table>` : `<p class="muted">Not in the offered list under this employee number.</p>`),
-      `<div class="fac-cols">`,
-      sec("vitfac", b && b.n ? `${b.n} student reviews (auto)` : "auto", b && b.n
-        ? `<div class="fac-big"><b>${b.wPct}%</b> W <span class="muted">(${b.wins} W / ${b.losses} L)</span></div>
-           <div class="fac-bars"><span>Lecture</span>${stars(b.lecture)}<span>DA marks</span>${stars(b.da)}<span>Vibe</span>${stars(b.vibe)}</div>
-           ${tagHtml ? `<div class="ftags">${tagHtml}</div>` : ""}${b.courses && b.courses.length ? `<p class="muted small">Reviewed for: ${esc(b.courses.join(", "))}</p>` : ""}`
-        : `<p class="muted">No vitfac reviews for this teacher${b ? "" : " (not on vitfac)"}.</p>`),
-      sec("VITRATE", a && a.n ? `${a.n} ratings (auto)` : "auto", a && a.n
-        ? `<div class="fac-bars"><span>Marks</span>${stars(a.marks)}<span>Attendance</span>${stars(a.att)}<span>Teaching</span>${stars(a.teach)}<span>Research</span>${stars(a.research)}</div>`
-        : `<p class="muted">No VITRATE ratings${a ? "" : " (not on VITRATE)"}.</p>`),
-      `</div>`,
-      sec("WhatsApp groups", group ? `${group.people == null ? "" : `${group.people} ${group.people === 1 ? "person (counts half)" : "people"}`}` : "", group
-        ? `<div class="rev-meta">${group.lenient > 0 ? `<span class="flag len">chill</span>` : group.lenient < 0 ? `<span class="flag harsh">strict</span>` : ""}${group.avg === "high" ? `<span class="flag high">high avg</span>` : group.avg ? `<span class="flag len">avg ${esc(group.avg)}</span>` : ""}${group.avoid ? `<span class="flag avoid">avoid</span>` : ""}</div><ul class="fac-says">${group.says.map((x) => `<li>${/^["“(]/.test(x) ? esc(x) : `“${esc(x)}”`}</li>`).join("")}</ul>`
-        : `<p class="muted">Nobody in the exported groups mentioned them. Paste what you hear with “Add a review”.</p>`),
-      sec("Your reviews", entries.length ? `${entries.length} (manual)` : "manual", entries.length ? `<ul class="fac-yours">${yours}</ul>` : `<p class="muted">None yet. Press “＋ Add a review” to paste messages or screenshots.</p>`),
-      note && note.mine ? sec("Combined", "", `<p class="small">Group + your reviews: ${note.people} people · marking ${note.lenient > 0 ? "chill" : note.lenient < 0 ? "strict" : "mixed / not said"} · class average ${note.avg || "not said"}${note.avoid ? " · avoid" : ""}</p>`) : "",
-    ].join("");
-    $("facFoot").textContent = `Photo from vitfac. Ratings fetched ${(VITFAC && VITFAC.fetched) || "–"} (vitfac), ${(RATINGS && RATINGS.fetched) || "–"} (VITRATE).`;
-    if (!$("facDlg").open) $("facDlg").showModal();
-  }
-
-  $("facDlg").addEventListener("click", async (e) => {
-    if (e.target.closest("#facCopy")) {
-      await navigator.clipboard.writeText(facCurrent.fac).catch(() => {});
-      return toast("Name copied.");
-    }
-    if (e.target.closest("#facVitfac")) {
-      await navigator.clipboard.writeText(facCurrent.fac).catch(() => {});
-      window.open("https://vitfac.pages.dev/", "_blank", "noopener");
-      return toast("Name copied: paste it into vitfac's search.");
-    }
-    const th = e.target.closest(".rev-thumb");
-    if (th) {
-      $("lightboxImg").src = th.querySelector("img").src;
-      $("lightbox").showModal();
-    }
-  });
-  $("facReview").addEventListener("click", () => {
-    const erp = facCurrent && facCurrent.erp;
-    facCurrent.reopen = true;
-    $("facDlg").close();
-    openReviews(erp);
-  });
-  // Re-open the profile with fresh data after a review is saved from it.
-  $("reviewsDlg").addEventListener("close", () => {
-    if (facCurrent && facCurrent.reopen) {
-      facCurrent.reopen = false;
-      openProfile(facCurrent.fac, facCurrent.erp, facCurrent.code);
-    }
-  });
-  // Teacher names everywhere, and the classes in the timetable grid.
-  document.addEventListener("click", (e) => {
-    if (e.target.closest(".addrev")) return; // the ＋ has its own handler
-    const n = e.target.closest(".faclink");
-    const cell = !n && e.target.closest("#tt [data-slotcode]");
-    if (!n && !cell) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (n) return openProfile(n.dataset.fac, n.dataset.erp, n.dataset.code);
-    const who = slotTeacher(cell.dataset.slotcode);
-    if (who) openProfile(who.faculty, who.erp, who.code);
-  }, true);
 
   // The More menu: close after choosing, on a click outside, or Esc.
   $("moreMenu").addEventListener("click", (e) => {
@@ -2739,8 +1860,6 @@
     if (k === "/") $("facultySearch").focus();
     else if (k === "b" || k === "B") $("buildBtn").click();
     else if (k === "r" || k === "R") $("readyBtn").click();
-    else if (k === "v" || k === "V") openReviews();
-    else if ((k === "c" || k === "C") && currentCourse()) openCompare(currentCourse().code);
     else if (k === "?") $("guideBtn").click();
     else if (k === "j" || k === "k") {
       const codes = plan.courses.map((c) => c.code);
@@ -2760,7 +1879,6 @@
   /* ---------------- boot ---------------- */
 
   function renderAll() {
-    renderReviewsCount();
     renderCountdown();
     renderTop();
     renderCourses();
@@ -2773,12 +1891,6 @@
   (globalThis.browser || globalThis.chrome).storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     if (changes.seatHist) seatHist = changes.seatHist.newValue || {};
-    if (changes.myReviews) {
-      myReviews = changes.myReviews.newValue || {};
-      R.setMyReviews(myReviews);
-      renderReviewsCount();
-      if ($("reviewsDlg").open) renderReviews();
-    }
     if (changes.scan) {
       const was = changes.scan.oldValue && changes.scan.oldValue.running;
       renderScan(changes.scan.newValue);
@@ -2797,7 +1909,6 @@
     plan = changes.plan.newValue;
     plan.settings = { ...F.DEFAULT_SETTINGS, ...(plan.settings || {}) };
     plan.status = plan.status || {};
-    R.setPref(plan.settings.teacherPref);
     renderAll();
   });
 
@@ -2807,13 +1918,10 @@
     if (missing.length) toast(`Loaded ${PROG.programme}. Not in the offered list: ${missing.join(", ")} — search to add the right code.`);
   }
   ui.selected = (plan.courses.find((c) => c.enabled) || plan.courses[0] || {}).code || null;
-  myReviews = (await api.storage.local.get("myReviews")).myReviews || {};
   seatHist = (await api.storage.local.get("seatHist")).seatHist || {};
-  R.setMyReviews(myReviews);
   renderAll();
   if (location.hash === "#settings") $("settingsBtn").click();
   else if (location.hash === "#ready") $("readyBtn").click();
-  else if (location.hash === "#reviews") openReviews();
   else if (location.hash === "#guide") $("guideBtn").click();
   else if (!(await api.storage.local.get("guideSeen")).guideSeen) {
     api.storage.local.set({ guideSeen: true });

@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const VTOP = ["https://vtopregcc.vit.ac.in/*", "https://vtopreg.vit.ac.in/*", "https://vtopcc.vit.ac.in/*", "https://vtop.vit.ac.in/*", "https://vtop.vitap.ac.in/*", "https://vtop.vitbhopal.ac.in/*"];
-  const REG_URL = "https://vtopregcc.vit.ac.in/LiveRegistration/";
+  const REG_URL = "https://vtopregcc.vit.ac.in/AddDrop/";
 
   let plan = await F.getPlan();
   // credits of every class, to count planned / registered credits
@@ -114,15 +114,15 @@
     if (!t) {
       $("tabDot").className = "tdot warn";
       $("tabText").textContent = "No VTOP tab open";
-      $("tabGo").textContent = "Open FFCS";
+      $("tabGo").textContent = "Open add/drop";
       $("tabGo").onclick = () => api.tabs.create({ url: REG_URL });
       return;
     }
-    const right = /LiveRegistration/i.test(t.url || "");
+    const right = /\/AddDrop\//i.test(t.url || "");
     $("tabDot").className = `tdot ${right ? "ok" : "warn"}`;
-    $("tabText").textContent = right ? `VTOP open: ${t.title || "registration"}${live.length > 1 ? ` (+${live.length - 1} more tabs: keep one)` : ""}` : `VTOP open, but not the live registration page`;
+    $("tabText").textContent = right ? `VTOP open: ${t.title || "registration"}${live.length > 1 ? ` (+${live.length - 1} more tabs: keep one)` : ""}` : `VTOP open, but not the add/drop page`;
     $("tabText").title = t.url || "";
-    $("tabGo").textContent = right ? "Show" : "Go to FFCS";
+    $("tabGo").textContent = right ? "Show" : "Go to add/drop";
     $("tabGo").onclick = async () => {
       if (right) {
         await api.tabs.update(t.id, { active: true });
